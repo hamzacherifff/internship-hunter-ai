@@ -19,12 +19,14 @@ cd backend
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src tests scripts          # strict mode
 uv run pytest                          # SQLite
-docker compose up -d db                # then the same suite on PostgreSQL + pgvector:
-HUNTER_TEST_DATABASE_URL=postgresql+psycopg://hunter:hunter-dev-only@127.0.0.1:5432/hunter uv run pytest
+docker compose up -d db                # then the same suite on PostgreSQL + pgvector,
+docker compose exec db createdb -U hunter hunter_test   # in a separate database (dropped!)
+HUNTER_TEST_DATABASE_URL=postgresql+psycopg://hunter:hunter-dev-only@127.0.0.1:5432/hunter_test uv run pytest
 cd ../frontend && npm run lint && npm run build
 ```
 
-CI runs all of this, plus a secret scan and dependency audits. On Windows, use
+The tests drop every table of that database; they refuse to run unless its name contains
+"test". CI runs all of this, plus a secret scan and dependency audits. On Windows, use
 `127.0.0.1`, not `localhost`, in the database URL (it can resolve to IPv6 first).
 
 ## Rules of the project

@@ -12,13 +12,20 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import make_url, text
 from sqlalchemy.orm import Session
 
 from hunter_ai.db.models import Base
 from hunter_ai.db.session import make_engine
 
 PG_URL = os.environ.get("HUNTER_TEST_DATABASE_URL", "")
+# The PostgreSQL fixture drops every table: refuse a database that is not clearly a test
+# one, so that pointing this variable at a real database cannot erase it.
+if PG_URL and "test" not in make_url(PG_URL).database.lower():  # type: ignore[union-attr]
+    raise SystemExit(
+        "HUNTER_TEST_DATABASE_URL must name a dedicated test database (its name must contain"
+        " 'test'): the tests drop all tables."
+    )
 # The API's start-up warm-up thread opens the configured database: never in tests.
 os.environ["HUNTER_WARM_CACHES"] = "false"
 

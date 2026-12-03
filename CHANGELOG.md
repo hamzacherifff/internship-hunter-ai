@@ -56,3 +56,6 @@ First public version.
   its own point estimate; AUC counted tied pairs as fully right or wrong instead of one
   half.
 - A posting text containing U+2028 broke the benchmark corpus reader.
+- The contributor guide pointed the PostgreSQL tests at the application database, which
+  the tests empty; they now refuse any database whose name does not contain "test".
+- The résumé upload button showed the browser's language and was truncated.
