@@ -1,0 +1,284 @@
+"""API: auth, CSRF, per-user isolation, recommendations, applications, analytics, resumes.
+
+Each test gets its own SQLite database; the job market is seeded with synthetic postings.
+"""
+
+from __future__ import annotations
+
+import io
+from collections.abc import Iterator
+from datetime import date
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from pypdf import PdfWriter
+from sqlalchemy.orm import Session
+
+from hunter_ai.api import deps
+from hunter_ai.api.app import create_app
+from hunter_ai.cli import import_sources
+from hunter_ai.db.models import Company, Job, Source
+from hunter_ai.db.session import get_db
+from hunter_ai.ingestion.normalize import canonical_key
+
+PASSWORD = "a-long-test-password"
+
+
+@pytest.fixture
+def client(db: Session) -> Iterator[TestClient]:
+    deps.login_limiter.hits.clear()
+    deps.signup_limiter.hits.clear()
+    app = create_app()
+
+    def override() -> Iterator[Session]:
+        yield db
+
+    app.dependency_overrides[get_db] = override
+    acme = Company(key="acme", name="Acme", is_startup=True, batch="W26")
+    db.add(acme)
+    db.flush()
+    for i, (title, text, country) in enumerate(
+        [
+            ("Data Science Intern", "6-month internship. Python, SQL, forecasting.", "FR"),
+            ("Sales Intern", "Cold calls and CRM. 6-month internship.", "FR"),
+            ("ML Intern", "Our 10-week internship program. Python, PyTorch.", "US"),
+        ]
+    ):
+        db.add(
+            Job(
+                canonical_key=canonical_key("Acme", title, str(i)),
+                company_id=acme.id,
+                company_name="Acme",
+                title=title,
+                description=text,
+                country=country,
+            )
+        )
+    db.add(Source(kind="greenhouse", slug="acme", company_id=acme.id))
+    db.commit()
+    with TestClient(app) as c:
+        yield c
+
+
+def signup(c: TestClient, email: str = "ada@example.com") -> str:
+    r = c.post("/api/auth/signup", json={"email": email, "password": PASSWORD})
+    assert r.status_code == 201, r.text
+    return str(r.json()["csrf_token"])
+
+
+def test_health_and_security_headers(client: TestClient) -> None:
+    r = client.get("/api/healthz")
+    assert r.json() == {"status": "ok", "active_jobs": 3}
+    assert r.headers["X-Frame-Options"] == "DENY"
+    assert "default-src 'none'" in r.headers["Content-Security-Policy"]
+
+
+def test_signup_login_logout_cycle(client: TestClient) -> None:
+    csrf = signup(client)
+    cookie = client.cookies.get("hunter_session")
+    assert cookie and len(cookie) > 30
+    assert client.get("/api/auth/me").json()["user"]["email"] == "ada@example.com"
+    # Duplicate account and short password are refused.
+    assert (
+        client.post(
+            "/api/auth/signup", json={"email": "ADA@example.com", "password": PASSWORD}
+        ).status_code
+        == 409
+    )
+    assert (
+        client.post(
+            "/api/auth/signup", json={"email": "b@example.com", "password": "short"}
+        ).status_code
+        == 422
+    )
+    assert client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf}).status_code == 204
+    assert client.get("/api/auth/me").status_code == 401
+    bad = client.post("/api/auth/login", json={"email": "ada@example.com", "password": "x" * 12})
+    assert bad.status_code == 401
+    unknown = client.post("/api/auth/login", json={"email": "no@example.com", "password": PASSWORD})
+    assert unknown.status_code == 401 and unknown.json() == bad.json()  # same message
+    ok = client.post("/api/auth/login", json={"email": "ada@example.com", "password": PASSWORD})
+    assert ok.status_code == 200
+
+
+def test_login_is_rate_limited(client: TestClient) -> None:
+    signup(client)
+    body = {"email": "ada@example.com", "password": "wrong-password-1"}
+    codes = [client.post("/api/auth/login", json=body).status_code for _ in range(11)]
+    assert codes[:10] == [401] * 10 and codes[10] == 429
+
+
+def test_state_changes_require_csrf_token(client: TestClient) -> None:
+    csrf = signup(client)
+    body = {"summary": "Data student", "skills": ["Python"]}
+    assert client.put("/api/profile", json=body).status_code == 403
+    assert (
+        client.put("/api/profile", json=body, headers={"X-CSRF-Token": "forged"}).status_code == 403
+    )
+    assert client.put("/api/profile", json=body, headers={"X-CSRF-Token": csrf}).status_code == 200
+
+
+def test_profile_validation(client: TestClient) -> None:
+    h = {"X-CSRF-Token": signup(client)}
+    bad = client.put("/api/profile", json={"duration_min": 6, "duration_max": 4}, headers=h)
+    assert bad.status_code == 422
+    assert (
+        client.put("/api/profile", json={"target_countries": ["France"]}, headers=h).status_code
+        == 422
+    )
+    r = client.put(
+        "/api/profile",
+        json={"skills": [" Python ", "Python", ""], "target_countries": ["fr"]},
+        headers=h,
+    )
+    assert r.json()["skills"] == ["Python"] and r.json()["target_countries"] == ["FR"]
+
+
+def test_recommendations_feedback_and_isolation(client: TestClient) -> None:
+    h = {"X-CSRF-Token": signup(client)}
+    client.put(
+        "/api/profile",
+        json={
+            "summary": "Data science student: forecasting.",
+            "skills": ["Python", "SQL"],
+            "preferred_domains": ["data science"],
+            "avoided_domains": ["sales"],
+            "earliest_start": str(date(2027, 3, 1)),
+            "latest_start": str(date(2027, 4, 30)),
+            "languages": ["english"],
+        },
+        headers=h,
+    )
+    recs = client.get("/api/recommendations").json()
+    titles = [r["job"]["title"] for r in recs]
+    assert titles[0] == "Data Science Intern"
+    ml = next(r for r in recs if r["job"]["title"] == "ML Intern")
+    assert any(c["name"] == "duration" and c["verdict"] == "issue" for c in ml["checks"])
+    assert recs[0]["explanation"]
+    # Hide one job: it disappears from this user's list only.
+    sales = next(r for r in recs if r["job"]["title"] == "Sales Intern")["job"]["id"]
+    assert (
+        client.put(f"/api/jobs/{sales}/feedback", json={"label": "hide"}, headers=h).status_code
+        == 204
+    )
+    assert sales not in [r["job"]["id"] for r in client.get("/api/recommendations").json()]
+    assert client.get("/api/recommendations?country=us").json()[0]["job"]["title"] == "ML Intern"
+    # Another user still sees it, and sees none of the first user's data.
+    client.cookies.clear()
+    signup(client, "bob@example.com")
+    assert sales in [r["job"]["id"] for r in client.get("/api/recommendations").json()]
+    assert client.get("/api/analytics").json()["feedback"] == {"like": 0, "dislike": 0, "hide": 0}
+
+
+def test_applications_and_analytics(client: TestClient) -> None:
+    h = {"X-CSRF-Token": signup(client)}
+    job_id = client.get("/api/jobs").json()["items"][0]["id"]
+    a = client.post("/api/applications", json={"job_id": job_id, "status": "applied"}, headers=h)
+    assert a.status_code == 201 and a.json()["company"] == "Acme"
+    app_id = a.json()["id"]
+    client.post(
+        "/api/applications",
+        json={"company": "Beta", "title": "Intern", "status": "applied"},
+        headers=h,
+    )
+    r = client.patch(f"/api/applications/{app_id}", json={"status": "interview"}, headers=h)
+    assert [e["status"] for e in r.json()["events"]] == ["applied", "interview"]
+    stats = client.get("/api/analytics").json()
+    assert stats["sent"] == 2 and stats["response_rate"] == 0.5 and stats["positive_rate"] == 0.5
+    assert stats["median_days_to_response"] is not None
+    assert (
+        client.post(
+            "/api/applications",
+            json={"company": "X", "title": "Y", "url": "javascript:alert(1)"},
+            headers=h,
+        ).status_code
+        == 422
+    )
+    # Another user cannot read, change or delete it.
+    client.cookies.clear()
+    h2 = {"X-CSRF-Token": signup(client, "eve@example.com")}
+    assert client.get("/api/applications").json() == []
+    assert (
+        client.patch(
+            f"/api/applications/{app_id}", json={"status": "offer"}, headers=h2
+        ).status_code
+        == 404
+    )
+    assert client.delete(f"/api/applications/{app_id}", headers=h2).status_code == 404
+    assert client.get("/api/analytics").json()["response_rate"] is None  # nothing sent: no 0%
+
+
+def _pdf_bytes() -> bytes:
+    w = PdfWriter()
+    w.add_blank_page(width=200, height=200)
+    buf = io.BytesIO()
+    w.write(buf)
+    return buf.getvalue()
+
+
+def test_resume_upload_text_pdf_and_rejections(client: TestClient) -> None:
+    h = {"X-CSRF-Token": signup(client)}
+    cv = b"Ada Lovelace\nSkills\nPython, SQL, scikit-learn\nLanguages\nEnglish, French\n"
+    r = client.post("/api/resumes", files={"file": ("cv.txt", cv, "text/plain")}, headers=h)
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["skills"] == ["Python", "SQL", "scikit-learn"]
+    assert body["languages"] == ["english", "french"]
+    assert "skills" in body["sections"]
+    blank = client.post(
+        "/api/resumes", files={"file": ("cv.pdf", _pdf_bytes(), "application/pdf")}, headers=h
+    )
+    assert blank.status_code == 201 and "scanned" in blank.json()["warnings"][0]
+    fake = client.post(
+        "/api/resumes", files={"file": ("cv.pdf", b"MZ\x90\x00", "application/pdf")}, headers=h
+    )
+    assert fake.status_code == 422
+    exe = client.post(
+        "/api/resumes", files={"file": ("cv.exe", b"x", "application/octet-stream")}, headers=h
+    )
+    assert exe.status_code == 422
+    big = client.post(
+        "/api/resumes",
+        files={"file": ("cv.txt", b"a" * (6 * 1024 * 1024), "text/plain")},
+        headers=h,
+    )
+    assert big.status_code == 413
+    assert len(client.get("/api/resumes").json()) == 2
+
+
+def test_export_and_delete_account(client: TestClient) -> None:
+    h = {"X-CSRF-Token": signup(client)}
+    client.post("/api/resumes", files={"file": ("cv.txt", b"Python", "text/plain")}, headers=h)
+    client.post("/api/applications", json={"company": "Beta", "title": "Intern"}, headers=h)
+    data = client.get("/api/account/export").json()
+    assert data["user"]["email"] == "ada@example.com"
+    assert len(data["resumes"]) == 1 and len(data["applications"]) == 1
+    assert client.delete("/api/account", headers=h).status_code == 204
+    assert client.get("/api/auth/me").status_code == 401
+    ok = client.post("/api/auth/login", json={"email": "ada@example.com", "password": PASSWORD})
+    assert ok.status_code == 401
+
+
+def test_companies_and_sources(client: TestClient) -> None:
+    signup(client)
+    (acme,) = client.get("/api/companies?startups_only=true").json()
+    assert acme["name"] == "Acme" and acme["open_internships"] == 3
+    assert client.get("/api/sources").json()[0]["last_status"] == "never"
+    assert client.get("/api/jobs?q=sales").json()["total"] == 1
+
+
+def test_import_sources_file_then_companies_endpoint(
+    client: TestClient, db: Session, tmp_path: Path
+) -> None:
+    f = tmp_path / "sources.yaml"
+    f.write_text(
+        "- {company: Beta Labs, kind: lever, slug: beta}\n"
+        "- {company: Gamma, kind: ashby, slug: gamma, startup: true, industries: [ai]}\n",
+        encoding="utf-8",
+    )
+    assert import_sources(db, f) == (2, 2)
+    assert import_sources(db, f) == (2, 0)  # idempotent
+    signup(client)
+    names = {c["name"]: c for c in client.get("/api/companies").json()}
+    assert names["Beta Labs"]["industries"] == [] and names["Gamma"]["industries"] == ["ai"]
