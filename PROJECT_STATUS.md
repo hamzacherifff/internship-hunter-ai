@@ -10,7 +10,7 @@ is listed as such. Machine: Windows 11, 12 logical CPUs, Docker Desktop 29.7 (WS
 | Backend API, ingestion, matching engine | working, tested |
 | Web app | working, checked in a browser and by the end-to-end script |
 | PostgreSQL + pgvector | verified (migrations from empty, whole suite, Compose stack) |
-| Public benchmark | see [Evaluation](#evaluation) |
+| Public benchmark | run on 6,445 public postings, results in docs/EVALUATION.md |
 | Human-labelled evaluation | **not started**: needs annotations by a person |
 | Public GitHub repository | **not created yet** (waiting for the owner's decision on the commit e-mail) |
 | Hosted deployment | **not deployed**: configuration ready, needs the owner's free accounts |
@@ -20,8 +20,8 @@ is listed as such. Machine: Windows 11, 12 logical CPUs, Docker Desktop 29.7 (WS
 **Tests and static checks** (local; CI has not run yet because the repository is not on
 GitHub):
 - backend: ruff lint and format, mypy `--strict` on `src`, `tests`, `scripts`: clean;
-- backend tests: 89 passed and 2 skipped (PostgreSQL-only) on SQLite; 91 passed on
-  PostgreSQL 16 + pgvector;
+- backend tests: 90 passed and 2 skipped (PostgreSQL-only) on SQLite; 92 passed on
+  PostgreSQL 16 + pgvector (the suite refuses a database whose name lacks "test");
 - frontend: ESLint and `tsc --noEmit` clean; production build succeeds (Docker image).
 
 **Docker and database**
@@ -47,7 +47,8 @@ caching the user-independent text analysis; old and new code gave identical resu
 300 postings × 216 profiles.
 
 **Security** (details in [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md)):
-- gitleaks (history and working tree) and trufflehog: no secret found;
+- gitleaks: no secret in the 17 commits of history nor in the tracked files (rescanned
+  2026-12-04); trufflehog: none found;
 - pip-audit and npm audit: no known vulnerability at the time of the audit;
 - adversarial tests: PDF decompression bomb refused in 0.1 s, forged `X-Forwarded-For`
   ignored, cross-user access returns 404, `javascript:` URLs never stored.

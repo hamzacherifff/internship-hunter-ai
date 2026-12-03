@@ -34,4 +34,4 @@ Numbers worth knowing (all measured, see the linked documents):
   2026-12-03: 0 failures, 448 internships, 181 requests, 38 s;
 - recommendation latency on 448 postings: 7.3 s before the caching refactor, 0.4 s after;
 - API memory after start: 86 MiB (production image);
-- tests: 89 pass on SQLite (2 PostgreSQL-only tests skipped), 91 on PostgreSQL + pgvector.
+- tests: 90 pass on SQLite (2 PostgreSQL-only tests skipped), 92 on PostgreSQL + pgvector.
