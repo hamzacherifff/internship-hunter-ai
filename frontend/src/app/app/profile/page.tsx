@@ -155,8 +155,15 @@ export default function ProfilePage() {
               PDF or TXT, 5 MB max. Only the text is kept, never the file. Skills found are
               suggested; you choose what to add.
             </p>
-            <label htmlFor="resume" className="sr-only">Resume file</label>
-            <input id="resume" ref={fileRef} type="file" accept=".pdf,.txt,.md" onChange={upload} className="mt-3 block w-full text-sm file:mr-3 file:rounded-md file:border file:border-border file:bg-panel file:px-3 file:py-1.5 file:text-sm" />
+            {/* The native file button shows the browser's language and truncates; it is
+                visually hidden (still focusable) and the label acts as the button. */}
+            <input id="resume" ref={fileRef} type="file" accept=".pdf,.txt,.md" onChange={upload} className="peer sr-only" />
+            <label
+              htmlFor="resume"
+              className="mt-3 inline-flex h-9 cursor-pointer items-center rounded-md border border-border bg-panel px-3 text-sm hover:bg-subtle peer-focus-visible:ring-2 peer-focus-visible:ring-accent"
+            >
+              Upload a résumé…
+            </label>
             {lastUpload && (
               <div className="mt-4 space-y-2 text-sm">
                 {lastUpload.warnings.map((w) => <p key={w} className="text-warn">{w}</p>)}
