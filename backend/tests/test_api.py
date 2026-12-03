@@ -299,3 +299,13 @@ def test_serve_trusts_forwarded_headers_only_from_configured_proxies(
     cli.main(["serve"])
     assert seen["proxy_headers"] is True
     assert seen["forwarded_allow_ips"] == "127.0.0.1,::1"
+
+
+def test_database_url_gets_the_psycopg_driver() -> None:
+    from hunter_ai.core.settings import Settings
+
+    for given in ("postgres://u:p@h/db?sslmode=require", "postgresql://u:p@h/db?sslmode=require"):
+        assert Settings(database_url=given).database_url == (
+            "postgresql+psycopg://u:p@h/db?sslmode=require"
+        )
+    assert Settings(database_url="sqlite:///x.db").database_url == "sqlite:///x.db"

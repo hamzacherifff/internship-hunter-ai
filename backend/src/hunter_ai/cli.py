@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -362,7 +363,8 @@ def main(argv: list[str] | None = None) -> None:
     p.set_defaults(func=cmd_embed)
     p = sub.add_parser("serve", help="run the API")
     p.add_argument("--host", default="127.0.0.1")
-    p.add_argument("--port", type=int, default=8000)
+    # PORT: set by most hosting platforms (Render, Koyeb, Cloud Run...).
+    p.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
     p.set_defaults(func=cmd_serve)
     args = parser.parse_args(argv)
     args.func(args)
