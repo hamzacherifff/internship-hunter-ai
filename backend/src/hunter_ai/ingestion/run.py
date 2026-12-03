@@ -33,6 +33,7 @@ from hunter_ai.ingestion.normalize import (
     content_hash,
     is_remote,
     looks_like_internship,
+    safe_url,
 )
 from hunter_ai.ingestion.sources import RawJob, fetch_source
 
@@ -111,11 +112,11 @@ def upsert(db: Session, source: Source, raw: RawJob, at: datetime, rep: SourceRe
         job.location = raw.location
         job.country = raw.country
         job.description = raw.description
-        job.url = raw.url
+        job.url = safe_url(raw.url)
         job.posted_at = raw.posted_at
         job.content_hash = digest
         job.remote = is_remote(raw.title, raw.location)
-    link.url = raw.url
+    link.url = safe_url(raw.url)
     link.last_seen = at
     job.last_seen = at
     job.expired_at = None

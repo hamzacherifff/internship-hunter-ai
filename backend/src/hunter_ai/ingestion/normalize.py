@@ -166,6 +166,15 @@ def country_code(value: str | None) -> str | None:
     return None
 
 
+def safe_url(url: str | None) -> str | None:
+    """Keep only http(s) links: a vendor payload must not be able to store a
+    `javascript:` or `data:` URL that the web app would render as a link."""
+    if not url:
+        return None
+    u = url.strip()
+    return u[:1000] if u.lower().startswith(("https://", "http://")) else None
+
+
 def parse_date(value: str | int | float | None) -> date | None:
     """ISO-8601 string or epoch milliseconds (Lever) to a date; None if unparseable."""
     if value is None or value == "":

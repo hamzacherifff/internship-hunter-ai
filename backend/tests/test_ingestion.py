@@ -386,3 +386,13 @@ def test_fetcher_spaces_requests_to_the_same_host() -> None:
     asyncio.run(main())
     # Frozen clock: the 3 requests to a.test get slots 0, 0.5 and 1.0 s; b.test waits 0.
     assert sorted(waits) == [0.5, 1.0]
+
+
+def test_safe_url_keeps_only_http_links() -> None:
+    from hunter_ai.ingestion.normalize import safe_url
+
+    assert safe_url(" https://jobs.example.com/1 ") == "https://jobs.example.com/1"
+    assert safe_url("javascript:alert(1)") is None
+    assert safe_url("JavaScript:alert(1)") is None
+    assert safe_url("data:text/html,x") is None
+    assert safe_url(None) is None and safe_url("") is None
