@@ -265,7 +265,8 @@ class BenchResult:
     postings: int
     families: dict[str, int]
     personas: list[PersonaResult]
-    timings_ms: dict[str, float]  # mean query latency per method
+    timings_ms: dict[str, float]  # mean ms to score the whole split for one persona,
+    # index construction and text analysis included (no cache shared between methods)
     index_postings_per_s: float
     lexical_peak_mib: float
     embedding: dict[str, Any]
@@ -398,7 +399,7 @@ def report(result: BenchResult, manifest_note: str) -> str:
         "",
         "## Macro-average over personas (point estimates)",
         "",
-        "| Method | " + " | ".join(metrics) + " | Query ms |",
+        "| Method | " + " | ".join(metrics) + " | ms per persona, index included |",
         "|---|" + "---|" * (len(metrics) + 1),
     ]
     for m in methods:
