@@ -33,16 +33,31 @@ jobs:
       - name: Lint
         run: uv run ruff check . && uv run ruff format --check .
       - name: Types (mypy --strict)
-        run: uv run mypy src tests
+        run: uv run mypy src tests scripts
       - name: Tests on SQLite
         run: uv run pytest
       - name: Tests on PostgreSQL + pgvector (whole suite + migrations)
         env:
           HUNTER_TEST_DATABASE_URL: postgresql+psycopg://hunter:ci-only@localhost:5432/hunter_test
         run: uv run pytest -p no:cacheprovider
+      - name: Dependency audit (pip-audit, all extras)
+        run: |
+          uv export --frozen --all-extras --no-hashes --no-emit-project --format requirements-txt > /tmp/req.txt
+          uvx pip-audit -r /tmp/req.txt --disable-pip --no-deps
       - name: Docker image builds
         working-directory: .
         run: docker build -t hunter-ai-backend backend
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the whole history, not only the last commit
+      - name: gitleaks (history and working tree)
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1 git /repo --config /repo/.gitleaks.toml --redact --no-banner
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1 dir /repo --config /repo/.gitleaks.toml --redact --no-banner
 
   frontend:
     runs-on: ubuntu-latest

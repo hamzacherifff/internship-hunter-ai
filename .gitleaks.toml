@@ -1,0 +1,10 @@
+# gitleaks configuration: default rules, plus documented false positives.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated files of public identifiers"
+# benchmarks/manifest.jsonl lists public job-posting ids such as
+# "ashby:1password:<uuid>": the board name contains "password", which the
+# generic-api-key rule mistakes for a credential. Checked on 2026-12-03.
+paths = ['''benchmarks/manifest\.jsonl''']
