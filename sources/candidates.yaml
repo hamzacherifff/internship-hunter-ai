@@ -1,0 +1,226 @@
+# Input of `hunter-ai discover`: companies to look for on public job-board APIs.
+# This list only says "worth checking". A company enters sources/registry.yaml only if a
+# vendor's public API actually serves a board for it (checked by the command).
+# Fields: name, country (headquarters or main internship hub, ISO-2), sectors, optional
+# slugs (tried before the ones derived from the name).
+# Sectors: ai, data, software, fintech, quant.
+
+# ---------------------------------------------------------------- United States
+- {name: OpenAI, country: US, sectors: [ai]}
+- {name: Anthropic, country: US, sectors: [ai]}
+- {name: Scale AI, country: US, sectors: [ai, data], slugs: [scaleai]}
+- {name: Databricks, country: US, sectors: [data, ai]}
+- {name: Palantir, country: US, sectors: [data, software]}
+- {name: Stripe, country: US, sectors: [fintech, software]}
+- {name: Plaid, country: US, sectors: [fintech]}
+- {name: Ramp, country: US, sectors: [fintech]}
+- {name: Brex, country: US, sectors: [fintech]}
+- {name: Robinhood, country: US, sectors: [fintech]}
+- {name: Coinbase, country: US, sectors: [fintech]}
+- {name: Datadog, country: US, sectors: [software, data]}
+- {name: Airbnb, country: US, sectors: [software]}
+- {name: Figma, country: US, sectors: [software]}
+- {name: Notion, country: US, sectors: [software]}
+- {name: Vercel, country: US, sectors: [software]}
+- {name: Perplexity, country: US, sectors: [ai], slugs: [perplexity, perplexity-ai]}
+- {name: Anyscale, country: US, sectors: [ai]}
+- {name: Pinecone, country: US, sectors: [ai, data]}
+- {name: Weights & Biases, country: US, sectors: [ai], slugs: [wandb]}
+- {name: Runway, country: US, sectors: [ai], slugs: [runwayml]}
+- {name: Together AI, country: US, sectors: [ai], slugs: [togetherai, together-ai]}
+- {name: Modal, country: US, sectors: [ai, software], slugs: [modal]}
+- {name: Replit, country: US, sectors: [ai, software]}
+- {name: Cursor, country: US, sectors: [ai], slugs: [anysphere, cursor]}
+- {name: Two Sigma, country: US, sectors: [quant]}
+- {name: Hudson River Trading, country: US, sectors: [quant], slugs: [wehrtyou]}
+- {name: Jump Trading, country: US, sectors: [quant]}
+- {name: DRW, country: US, sectors: [quant]}
+- {name: Akuna Capital, country: US, sectors: [quant], slugs: [akunacapital]}
+- {name: Jane Street, country: US, sectors: [quant]}
+- {name: Citadel, country: US, sectors: [quant]}
+- {name: Virtu Financial, country: US, sectors: [quant], slugs: [virtu]}
+- {name: Five Rings, country: US, sectors: [quant], slugs: [fiveringsllc]}
+- {name: Chime, country: US, sectors: [fintech]}
+- {name: Affirm, country: US, sectors: [fintech]}
+- {name: Mercury, country: US, sectors: [fintech]}
+- {name: Snowflake, country: US, sectors: [data]}
+- {name: dbt Labs, country: US, sectors: [data], slugs: [dbtlabsinc, dbtlabs]}
+- {name: Hex, country: US, sectors: [data], slugs: [hextechnologies, hex]}
+- {name: Cohere, country: CA, sectors: [ai]}
+# ---------------------------------------------------------------- Canada
+- {name: Wealthsimple, country: CA, sectors: [fintech]}
+- {name: 1Password, country: CA, sectors: [software], slugs: [1password]}
+- {name: Clio, country: CA, sectors: [software]}
+- {name: Ada, country: CA, sectors: [ai], slugs: [ada, ada-support]}
+- {name: Faire, country: CA, sectors: [software]}
+- {name: Shopify, country: CA, sectors: [software]}
+- {name: Koho, country: CA, sectors: [fintech]}
+- {name: Wealthica, country: CA, sectors: [fintech]}
+# ---------------------------------------------------------------- France
+- {name: Mistral AI, country: FR, sectors: [ai], slugs: [mistral, mistralai]}
+- {name: Alan, country: FR, sectors: [software]}
+- {name: Qonto, country: FR, sectors: [fintech]}
+- {name: Doctolib, country: FR, sectors: [software]}
+- {name: Back Market, country: FR, sectors: [software], slugs: [backmarket]}
+- {name: Contentsquare, country: FR, sectors: [data, software]}
+- {name: Dataiku, country: FR, sectors: [data, ai]}
+- {name: Criteo, country: FR, sectors: [ai, data]}
+- {name: BlaBlaCar, country: FR, sectors: [software]}
+- {name: Ledger, country: FR, sectors: [fintech]}
+- {name: Swile, country: FR, sectors: [fintech]}
+- {name: Pennylane, country: FR, sectors: [fintech]}
+- {name: Spendesk, country: FR, sectors: [fintech]}
+- {name: PayFit, country: FR, sectors: [software]}
+- {name: Lydia, country: FR, sectors: [fintech]}
+- {name: Photoroom, country: FR, sectors: [ai]}
+- {name: Dust, country: FR, sectors: [ai], slugs: [dust]}
+- {name: Nabla, country: FR, sectors: [ai]}
+- {name: Owkin, country: FR, sectors: [ai]}
+- {name: Shift Technology, country: FR, sectors: [ai]}
+- {name: Algolia, country: FR, sectors: [software]}
+- {name: Mirakl, country: FR, sectors: [software]}
+- {name: Ankorstore, country: FR, sectors: [software]}
+- {name: Malt, country: FR, sectors: [software]}
+- {name: Aircall, country: FR, sectors: [software]}
+- {name: Sorare, country: FR, sectors: [software]}
+- {name: Deezer, country: FR, sectors: [software]}
+- {name: Ubisoft, country: FR, sectors: [software], slugs: [Ubisoft2]}
+- {name: Hugging Face, country: FR, sectors: [ai]}
+- {name: Kpler, country: FR, sectors: [data]}
+- {name: Sweep, country: FR, sectors: [software]}
+- {name: Pigment, country: FR, sectors: [software, data]}
+- {name: Agicap, country: FR, sectors: [fintech]}
+- {name: Libeo, country: FR, sectors: [fintech]}
+- {name: Upway, country: FR, sectors: [software]}
+- {name: Poolside, country: FR, sectors: [ai]}
+- {name: H Company, country: FR, sectors: [ai], slugs: [hcompany]}
+- {name: Lighton, country: FR, sectors: [ai]}
+- {name: Giskard, country: FR, sectors: [ai]}
+# ---------------------------------------------------------------- United Kingdom
+- {name: Monzo, country: GB, sectors: [fintech]}
+- {name: Revolut, country: GB, sectors: [fintech]}
+- {name: Wise, country: GB, sectors: [fintech], slugs: [transferwise, wise]}
+- {name: Deliveroo, country: GB, sectors: [software]}
+- {name: GoCardless, country: GB, sectors: [fintech]}
+- {name: Checkout.com, country: GB, sectors: [fintech], slugs: [checkoutcom, checkout]}
+- {name: OakNorth, country: GB, sectors: [fintech]}
+- {name: Thought Machine, country: GB, sectors: [fintech]}
+- {name: Google DeepMind, country: GB, sectors: [ai], slugs: [deepmind]}
+- {name: Wayve, country: GB, sectors: [ai]}
+- {name: Synthesia, country: GB, sectors: [ai]}
+- {name: ElevenLabs, country: GB, sectors: [ai]}
+- {name: Faculty, country: GB, sectors: [ai, data], slugs: [faculty, facultyai]}
+- {name: Cleo, country: GB, sectors: [fintech, ai], slugs: [cleo, cleoai]}
+- {name: Marshmallow, country: GB, sectors: [fintech]}
+- {name: Onfido, country: GB, sectors: [ai]}
+- {name: Tractable, country: GB, sectors: [ai]}
+- {name: Quantexa, country: GB, sectors: [data, ai]}
+- {name: Improbable, country: GB, sectors: [software]}
+- {name: G-Research, country: GB, sectors: [quant], slugs: [gresearch]}
+- {name: Man Group, country: GB, sectors: [quant], slugs: [mangroup]}
+- {name: Winton, country: GB, sectors: [quant]}
+- {name: Marshall Wace, country: GB, sectors: [quant], slugs: [marshallwace]}
+- {name: PolyAI, country: GB, sectors: [ai]}
+- {name: Cera, country: GB, sectors: [software]}
+- {name: Lendable, country: GB, sectors: [fintech]}
+- {name: Zopa, country: GB, sectors: [fintech]}
+- {name: Starling Bank, country: GB, sectors: [fintech], slugs: [starlingbank]}
+- {name: Paddle, country: GB, sectors: [fintech]}
+- {name: TrueLayer, country: GB, sectors: [fintech]}
+# ---------------------------------------------------------------- Switzerland
+- {name: Scandit, country: CH, sectors: [ai, software]}
+- {name: Nexthink, country: CH, sectors: [software, data]}
+- {name: Sophia Genetics, country: CH, sectors: [ai, data], slugs: [sophiagenetics]}
+- {name: Climeworks, country: CH, sectors: [software]}
+- {name: Proton, country: CH, sectors: [software]}
+- {name: Lakera, country: CH, sectors: [ai]}
+- {name: Sygnum, country: CH, sectors: [fintech]}
+- {name: Yokoy, country: CH, sectors: [fintech]}
+- {name: Beekeeper, country: CH, sectors: [software]}
+- {name: Frontify, country: CH, sectors: [software]}
+- {name: Wingtra, country: CH, sectors: [software]}
+- {name: ANYbotics, country: CH, sectors: [ai]}
+# ---------------------------------------------------------------- Netherlands
+- {name: Adyen, country: NL, sectors: [fintech]}
+- {name: Mollie, country: NL, sectors: [fintech]}
+- {name: bunq, country: NL, sectors: [fintech]}
+- {name: Picnic, country: NL, sectors: [software, data]}
+- {name: Bird, country: NL, sectors: [software], slugs: [messagebird, bird]}
+- {name: Elastic, country: NL, sectors: [software, data]}
+- {name: Optiver, country: NL, sectors: [quant]}
+- {name: IMC Trading, country: NL, sectors: [quant], slugs: [imc, imctrading]}
+- {name: Flow Traders, country: NL, sectors: [quant], slugs: [flowtraders]}
+- {name: Da Vinci Trading, country: NL, sectors: [quant], slugs: [davinci, davincitrading]}
+- {name: Mews, country: NL, sectors: [software]}
+- {name: Backbase, country: NL, sectors: [fintech]}
+- {name: Miro, country: NL, sectors: [software]}
+- {name: Catawiki, country: NL, sectors: [software]}
+- {name: Tiqets, country: NL, sectors: [software]}
+# ---------------------------------------------------------------- Germany
+- {name: N26, country: DE, sectors: [fintech]}
+- {name: Trade Republic, country: DE, sectors: [fintech], slugs: [traderepublicbank, traderepublic]}
+- {name: Celonis, country: DE, sectors: [data, software]}
+- {name: Personio, country: DE, sectors: [software]}
+- {name: DeepL, country: DE, sectors: [ai]}
+- {name: Helsing, country: DE, sectors: [ai]}
+- {name: Aleph Alpha, country: DE, sectors: [ai], slugs: [alephalpha]}
+- {name: GetYourGuide, country: DE, sectors: [software]}
+- {name: Contentful, country: DE, sectors: [software]}
+- {name: Solaris, country: DE, sectors: [fintech]}
+- {name: Scalable Capital, country: DE, sectors: [fintech], slugs: [scalablecapital]}
+- {name: Raisin, country: DE, sectors: [fintech]}
+- {name: SumUp, country: DE, sectors: [fintech]}
+- {name: Enpal, country: DE, sectors: [software]}
+- {name: Black Forest Labs, country: DE, sectors: [ai], slugs: [blackforestlabs]}
+- {name: Parloa, country: DE, sectors: [ai]}
+- {name: Langfuse, country: DE, sectors: [ai]}
+- {name: Trivago, country: DE, sectors: [software, data]}
+- {name: Delivery Hero, country: DE, sectors: [software]}
+- {name: FlixBus, country: DE, sectors: [software], slugs: [flix]}
+- {name: Quantum Systems, country: DE, sectors: [ai]}
+- {name: Mambu, country: DE, sectors: [fintech]}
+# ---------------------------------------------------------------- Singapore
+- {name: Grab, country: SG, sectors: [software]}
+- {name: Shopee, country: SG, sectors: [software]}
+- {name: Sea, country: SG, sectors: [software]}
+- {name: Ninja Van, country: SG, sectors: [software], slugs: [ninjavan]}
+- {name: Carousell, country: SG, sectors: [software]}
+- {name: Nium, country: SG, sectors: [fintech]}
+- {name: Airwallex, country: SG, sectors: [fintech]}
+- {name: Advance Intelligence Group, country: SG, sectors: [ai, fintech], slugs: [advance]}
+- {name: Thunes, country: SG, sectors: [fintech]}
+- {name: Aspire, country: SG, sectors: [fintech], slugs: [aspire, aspireapp]}
+- {name: Coda Payments, country: SG, sectors: [fintech], slugs: [codapayments]}
+- {name: StashAway, country: SG, sectors: [fintech]}
+- {name: Endowus, country: SG, sectors: [fintech]}
+- {name: Glints, country: SG, sectors: [software]}
+- {name: PropertyGuru, country: SG, sectors: [software]}
+- {name: Crypto.com, country: SG, sectors: [fintech], slugs: [crypto]}
+- {name: Binance, country: SG, sectors: [fintech]}
+- {name: Bybit, country: SG, sectors: [fintech]}
+# ---------------------------------------------------------------- Saudi Arabia
+- {name: Tamara, country: SA, sectors: [fintech]}
+- {name: Lean Technologies, country: SA, sectors: [fintech], slugs: [leantech, lean]}
+- {name: Sary, country: SA, sectors: [software]}
+- {name: Foodics, country: SA, sectors: [software]}
+- {name: Salla, country: SA, sectors: [software]}
+- {name: Lucidya, country: SA, sectors: [ai]}
+- {name: Rewaa, country: SA, sectors: [software]}
+- {name: Tabby, country: SA, sectors: [fintech]}
+- {name: HyperPay, country: SA, sectors: [fintech]}
+- {name: Ninja, country: SA, sectors: [software], slugs: [ninja, ananinja]}
+# ---------------------------------------------------------------- United Arab Emirates
+- {name: Careem, country: AE, sectors: [software]}
+- {name: Kitopi, country: AE, sectors: [software]}
+- {name: Noon, country: AE, sectors: [software]}
+- {name: G42, country: AE, sectors: [ai]}
+- {name: Property Finder, country: AE, sectors: [software], slugs: [propertyfinder]}
+- {name: Sarwa, country: AE, sectors: [fintech]}
+- {name: YAP, country: AE, sectors: [fintech]}
+- {name: Pure Harvest, country: AE, sectors: [software]}
+- {name: Bayut, country: AE, sectors: [software]}
+- {name: Deriv, country: AE, sectors: [fintech]}
+- {name: Talabat, country: AE, sectors: [software]}
+- {name: Zywa, country: AE, sectors: [fintech]}
+- {name: Ziina, country: AE, sectors: [fintech]}
+- {name: Technology Innovation Institute, country: AE, sectors: [ai], slugs: [tii]}

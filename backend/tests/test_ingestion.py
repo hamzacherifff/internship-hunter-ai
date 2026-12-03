@@ -336,3 +336,53 @@ def test_sudden_empty_listing_expires_nothing(db: Session, boards: Boards) -> No
     gh = next(s for s in rep.sources if s.kind == "greenhouse")
     assert gh.ok and "nothing expired" in gh.error
     assert all(j.expired_at is None for j in db.scalars(select(Job)))
+
+
+# ------------------------------------------------------------------ incremental runs, rate
+
+
+def test_is_due_freshness_and_failure_backoff() -> None:
+    from datetime import timedelta
+
+    from hunter_ai.ingestion.run import is_due
+
+    at = datetime(2026, 12, 1, 12, tzinfo=UTC)
+    stale = timedelta(hours=6)
+    src = Source(kind="greenhouse", slug="x", enabled=True, consecutive_failures=0)
+    assert is_due(src, at, stale)  # never fetched
+    src.last_run_at = src.last_ok_at = at - timedelta(hours=1)
+    assert not is_due(src, at, stale)  # fresh
+    assert is_due(src, at, timedelta(0))  # stale_after 0 = always
+    src.last_ok_at = src.last_run_at = at - timedelta(hours=7)
+    assert is_due(src, at, stale)
+    # Failing: 1 h, 2 h, 4 h... capped at 24 h after the last attempt.
+    src.consecutive_failures, src.last_run_at = 3, at - timedelta(hours=3)
+    assert not is_due(src, at, stale)
+    src.last_run_at = at - timedelta(hours=4)
+    assert is_due(src, at, stale)
+    src.consecutive_failures, src.last_run_at = 30, at - timedelta(hours=24)
+    assert is_due(src, at, stale)
+    src.enabled = False
+    assert not is_due(src, at, stale)
+
+
+def test_fetcher_spaces_requests_to_the_same_host() -> None:
+    waits: list[float] = []
+
+    async def fake_sleep(s: float) -> None:
+        waits.append(round(s, 3))
+
+    def handler(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={})
+
+    async def main() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            f = Fetcher(
+                client, per_host=4, sleep=fake_sleep, min_interval_s=0.5, clock=lambda: 100.0
+            )
+            await asyncio.gather(*(f.json(f"https://a.test/{i}") for i in range(3)))
+            await f.json("https://b.test/x")  # another host: its own schedule
+
+    asyncio.run(main())
+    # Frozen clock: the 3 requests to a.test get slots 0, 0.5 and 1.0 s; b.test waits 0.
+    assert sorted(waits) == [0.5, 1.0]

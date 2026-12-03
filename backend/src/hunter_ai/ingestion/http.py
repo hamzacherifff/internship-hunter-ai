@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import random
+import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -55,12 +56,19 @@ class Fetcher:
         retries: int = 3,
         base_delay_s: float = 1.0,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        min_interval_s: float = 0.0,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.client = client
         self.per_host = per_host
         self.retries = retries
         self.base_delay_s = base_delay_s
         self.sleep = sleep  # injectable: tests run instantly
+        # Rate limit per host: at most one request start every `min_interval_s` seconds,
+        # on top of the concurrency limit (`per_host` requests in flight).
+        self.min_interval_s = min_interval_s
+        self.clock = clock
+        self._next_start: dict[str, float] = {}
         self._limits: dict[str, asyncio.Semaphore] = {}
         self.requests = 0  # counted for the ingestion report
 
@@ -69,6 +77,16 @@ class Fetcher:
         if host not in self._limits:
             self._limits[host] = asyncio.Semaphore(self.per_host)
         return self._limits[host]
+
+    def _reserve(self, url: str) -> float:
+        """Book the next start slot for this host; returns how long to wait for it.
+        No await between reading and writing the slot, so concurrent tasks cannot
+        book the same one."""
+        host = urlsplit(url).netloc
+        now = self.clock()
+        start = max(now, self._next_start.get(host, now))
+        self._next_start[host] = start + self.min_interval_s
+        return start - now
 
     def _backoff(self, attempt: int) -> float:
         jitter = random.uniform(0, self.base_delay_s)  # noqa: S311 (not cryptographic)
@@ -81,6 +99,8 @@ class Fetcher:
             delay: float | None = None
             try:
                 async with self._limit(url):
+                    if self.min_interval_s and (wait := self._reserve(url)) > 0:
+                        await self.sleep(wait)
                     self.requests += 1
                     if body is None:
                         resp = await self.client.get(url)

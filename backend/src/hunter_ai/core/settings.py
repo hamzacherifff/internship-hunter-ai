@@ -31,9 +31,19 @@ class Settings(BaseSettings):
     # Ingestion politeness: at most this many concurrent requests per host.
     ingest_per_host: int = Field(default=2, ge=1, le=8)
     ingest_timeout_s: float = 20.0
+    ingest_min_interval_s: float = Field(default=0.25, ge=0, le=10)  # per host
+    ingest_stale_hours: float = Field(default=6, ge=0)  # a fresher source is skipped
     user_agent: str = "hunter-ai/0.1 (+https://github.com/hamzacherifff/internship-hunter-ai)"
     # Self-service sign-up can be closed on a public demo instance.
     allow_signup: bool = True
+    # Reverse proxies whose X-Forwarded-For header is trusted (comma-separated IPs or CIDR
+    # networks). The bundled Next.js proxy forwards the client's header unchanged and does
+    # not append the client address, so trusting it would let clients choose their IP:
+    # set this only to a proxy that appends the real address (docs/DEPLOYMENT.md).
+    forwarded_allow_ips: str = "127.0.0.1,::1"
+    # Sign-ups per client address and hour. Behind a proxy that hides client addresses,
+    # every visitor shares one address: this is then a site-wide limit.
+    signups_per_hour: int = Field(default=30, ge=1)
 
     def check_production(self) -> None:
         if self.env != "production":

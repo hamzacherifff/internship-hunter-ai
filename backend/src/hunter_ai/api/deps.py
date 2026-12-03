@@ -11,6 +11,7 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from hunter_ai.core.security import CSRF_HEADER, SESSION_COOKIE, same, token_hash
+from hunter_ai.core.settings import get_settings
 from hunter_ai.db.models import Session as DbSession
 from hunter_ai.db.models import User
 from hunter_ai.db.session import get_db
@@ -70,8 +71,10 @@ class RateLimiter:
         self.hits.pop(key, None)
 
 
+# Sign-in attempts are counted per (client address, e-mail): this protects each account
+# even when every visitor reaches the API through one proxy address.
 login_limiter = RateLimiter(limit=10, window_s=15 * 60)
-signup_limiter = RateLimiter(limit=5, window_s=60 * 60)
+signup_limiter = RateLimiter(limit=get_settings().signups_per_hour, window_s=60 * 60)
 
 
 def client_ip(request: Request) -> str:

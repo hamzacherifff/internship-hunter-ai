@@ -282,3 +282,20 @@ def test_import_sources_file_then_companies_endpoint(
     signup(client)
     names = {c["name"]: c for c in client.get("/api/companies").json()}
     assert names["Beta Labs"]["industries"] == [] and names["Gamma"]["industries"] == ["ai"]
+
+
+def test_serve_trusts_forwarded_headers_only_from_configured_proxies(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Regression: behind the bundled Next.js proxy, X-Forwarded-For comes unchanged from
+    # the client. Trusting it by default would let anyone choose their address and dodge
+    # the rate limits. Only loopback is trusted unless configured otherwise.
+    import uvicorn
+
+    from hunter_ai import cli
+
+    seen: dict[str, object] = {}
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **kw: seen.update(kw))
+    cli.main(["serve"])
+    assert seen["proxy_headers"] is True
+    assert seen["forwarded_allow_ips"] == "127.0.0.1,::1"
