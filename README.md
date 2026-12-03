@@ -12,6 +12,8 @@ sentence that says so.
 > Not deployed publicly yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is tested
 > and what is not.
 
+![Recommendations with the score explanation open](docs/screenshots/recommendations.jpg)
+
 ## Features
 
 | Area | What it does |
@@ -31,13 +33,13 @@ Nothing is ever sent or applied to on the user's behalf.
 ### With Docker
 
 ```bash
-docker compose up --build              # PostgreSQL + pgvector, API on :8000, web on :3000
-docker compose exec api hunter-ai import-sources /app/sources.yaml   # see below
+docker compose up -d --build           # PostgreSQL + pgvector, API on :8000, web on :3000
+docker compose exec api hunter-ai import-sources /app/sources/example.yaml
 docker compose exec api hunter-ai ingest
 ```
 
-`sources/example.yaml` lists a few public job boards; copy it into the API container or
-mount it (`docker compose cp sources/example.yaml api:/app/sources.yaml`).
+`sources/` is mounted read-only in the API container. `example.yaml` lists 8 boards;
+`registry.yaml` lists 122 boards in 10 countries (see [sources/README.md](sources/README.md)).
 
 ### Without Docker (SQLite)
 
@@ -56,9 +58,14 @@ npm ci
 npm run build && npm start              # http://localhost:3000
 ```
 
-Create an account, fill in the profile, and the recommendations page ranks the ingested
-internships. Run `hunter-ai ingest` on a schedule (cron, GitHub Actions) to keep postings
-fresh.
+Create an account, fill in the profile (the first screen lists what is missing), and the
+recommendations page ranks the ingested internships. Run `hunter-ai ingest` on a schedule
+to keep postings fresh: it only fetches the sources that are due. Free hosting:
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+| Profile | Sources |
+|---|---|
+| ![Profile page](docs/screenshots/profile.jpg) | ![Source health](docs/screenshots/sources.jpg) |
 
 ## Architecture
 
@@ -95,15 +102,16 @@ ONNX), fusion, and a cross-encoder.
 
 So the default engine is lexical, and embeddings are an optional ONNX layer. The data
 behind these numbers is private and is not in this repository; the method, its limits
-and the full tables are in [docs/EVALUATION.md](docs/EVALUATION.md). A human-labelled
-evaluation is in progress.
+and the full tables are in [docs/EVALUATION.md](docs/EVALUATION.md), with a public,
+reproducible benchmark on postings anyone can fetch. A human-labelled evaluation is the
+next step; it needs annotations by people.
 
 ## Repository layout
 
 ```
 backend/    FastAPI app, ingestion, matching engine, evaluation statistics, tests
 frontend/   Next.js web app
-sources/    example list of job boards
+sources/    job-board registry (122 boards), example list, discovery candidates
 docs/       architecture, security model, evaluation, deployment, portfolio
 ```
 
@@ -112,15 +120,18 @@ docs/       architecture, security model, evaluation, deployment, portfolio
 ```bash
 cd backend
 uv run ruff check . && uv run ruff format --check .
-uv run mypy src tests                   # strict
+uv run mypy src tests scripts           # strict
 uv run pytest                           # SQLite
-HUNTER_TEST_DATABASE_URL=postgresql+psycopg://hunter:hunter-dev-only@localhost:5432/hunter \
+docker compose exec db createdb -U hunter hunter_test   # dedicated: the tests drop tables
+HUNTER_TEST_DATABASE_URL=postgresql+psycopg://hunter:hunter-dev-only@127.0.0.1:5432/hunter_test \
   uv run pytest                         # the whole suite on PostgreSQL + pgvector
 cd ../frontend && npm run lint && npm run build
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Learning the codebase:
-[LEARNING_GUIDE.md](LEARNING_GUIDE.md).
+[LEARNING_GUIDE.md](LEARNING_GUIDE.md) and
+[INTERVIEW_PREPARATION.md](INTERVIEW_PREPARATION.md). Case study and design notes:
+[docs/portfolio/](docs/portfolio/).
 
 ## Licence
 
