@@ -127,7 +127,29 @@ narrow.
 
 ### Embedding pooling study
 
-Pending: see the section added after the run.
+A posting longer than the model's window is split into chunks of 120 words (at most 8).
+How to turn chunk vectors into one posting score: **max** (best chunk), **mean** (average
+of chunk vectors), or **first** (first chunk only). Model: multilingual MiniLM-L12
+(ONNX, quantized, through fastembed).
+
+**Step 1, tune split only** (1,629 postings, 2026-12-04;
+[benchmarks/TUNE_EMBEDDINGS.md](benchmarks/TUNE_EMBEDDINGS.md)):
+
+| Method | NDCG@10 | AUC |
+|---|---|---|
+| BM25 | 0.744 | 0.832 |
+| embedding, max pooling | 0.500 | 0.785 |
+| embedding, mean pooling | 0.458 | 0.757 |
+| embedding, first chunk | 0.424 | 0.577 |
+| RRF(BM25, embedding max) | 0.746 | 0.844 |
+| RRF(BM25, embedding mean) | 0.616 | 0.841 |
+
+Decision taken on these numbers, before the test split was run: **max pooling** (also
+the application's choice). Embeddings alone are clearly worse than BM25 on these labels;
+fused with BM25 by RRF they are about level on NDCG@10 and slightly higher on AUC.
+Embedding cost: 3.8 postings/s on CPU (11,096 chunks in 426 s).
+
+**Step 2, test split**: see below.
 
 ## 3. Human labels (not started)
 
