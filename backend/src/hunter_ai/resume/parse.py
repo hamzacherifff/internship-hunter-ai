@@ -2,8 +2,11 @@
 
 Safety (an uploaded file is untrusted input):
 - size capped by the API before parsing; the PDF signature (%PDF-) is checked;
-- at most MAX_PAGES pages are read and the extracted text is capped: a crafted PDF cannot
-  make the server spend minutes or gigabytes on it;
+- at most MAX_PAGES pages are read and the extracted text is capped;
+- decompression and parsing budgets (PDF_LIMITS) are far below pypdf's defaults. With the
+  defaults, a 50 KB file whose page stream inflates to 50 MB took 55 s and 640 MiB to
+  parse (measured 2026-12-03): a denial of service. A real résumé page needs well under
+  1 MB of content stream, so a file over the limits is refused instead;
 - encrypted PDFs are refused; nothing in the file is executed (pypdf only reads text);
 - the file itself is never stored: only the extracted text, which the user can delete.
 
@@ -16,14 +19,25 @@ from __future__ import annotations
 import io
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
-from pypdf import PdfReader
-from pypdf.errors import PdfReadError
+from pypdf import PdfReader, apply_configuration
+from pypdf.errors import LimitReachedError, PdfReadError
 
 from hunter_ai.matching.skills import extract_skills
 
 MAX_PAGES = 10
 MAX_CHARS = 50_000
+PDF_LIMITS: dict[str, Any] = {
+    "zlib_maximum_output_length": 2_000_000,  # bytes inflated per stream (default 75 MB)
+    "lzw_maximum_output_length": 2_000_000,
+    "run_length_maximum_output_length": 2_000_000,
+    "brotli_maximum_output_length": 2_000_000,
+    "maximum_declared_stream_length": 5_000_000,
+    "stream_decoding_work_maximum_length": 20_000_000,  # default 300 MB
+    "stream_parsing_work_maximum_count": 200_000,  # content-stream tokens (default 2 M)
+    "xform_maximum_invocations_per_extraction": 200,
+}
 
 
 class ResumeError(ValueError):
@@ -70,6 +84,14 @@ class ParsedResume:
 def pdf_text(data: bytes) -> tuple[str, list[str]]:
     if not data.startswith(b"%PDF-"):
         raise ResumeError("not a PDF file")
+    try:
+        with apply_configuration(**PDF_LIMITS):
+            return _pdf_text(data)
+    except LimitReachedError as e:
+        raise ResumeError("PDF too large or too complex once decompressed") from e
+
+
+def _pdf_text(data: bytes) -> tuple[str, list[str]]:
     try:
         reader = PdfReader(io.BytesIO(data))
         if reader.is_encrypted:
