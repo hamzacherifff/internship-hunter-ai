@@ -9,7 +9,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +19,17 @@ class Settings(BaseSettings):
     env: Literal["development", "test", "production"] = "development"
     # SQLite works for development and unit tests; production uses Postgres + pgvector.
     database_url: str = "sqlite:///./hunter.db"
+
+    @field_validator("database_url")
+    @classmethod
+    def _driver(cls, v: str) -> str:
+        # Hosting providers hand out "postgres://" or "postgresql://" URLs; SQLAlchemy needs
+        # the driver name (psycopg 3) to be explicit.
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix) :]
+        return v
+
     # Origins allowed to call the API with cookies (the Next.js frontend).
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
     cookie_secure: bool = False  # True behind HTTPS (required in production)
