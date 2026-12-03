@@ -1,0 +1,71 @@
+[project]
+name = "hunter-ai"
+version = "0.1.0"
+description = "Open-source internship discovery and explainable recommendation platform."
+license = "Apache-2.0"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "alembic>=1.14",
+    "argon2-cffi>=23.1",
+    "email-validator>=2.2",
+    "fastapi>=0.115",
+    "httpx>=0.28",
+    "pgvector>=0.3.6",
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "pypdf>=5.1",
+    "python-multipart>=0.0.18",
+    "pyyaml>=6.0",
+    "sqlalchemy>=2.0.36",
+    "uvicorn[standard]>=0.32",
+]
+
+[project.optional-dependencies]
+# Sentence embeddings. ONNX Runtime (fastembed) is the default backend: ~10x lighter than
+# PyTorch. sentence-transformers is only needed for the cross-encoder and PyTorch benchmarks.
+semantic = ["fastembed>=0.4"]
+semantic-torch = ["sentence-transformers>=3.3"]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "ruff>=0.8",
+    "types-pyyaml>=6.0",
+]
+
+[project.scripts]
+hunter-ai = "hunter_ai.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hunter_ai"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106"]
+"src/hunter_ai/db/migrations/*" = ["E501"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["sentence_transformers.*", "fastembed.*", "pgvector.*"]
+ignore_missing_imports = true

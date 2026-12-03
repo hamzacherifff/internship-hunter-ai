@@ -1,0 +1,13 @@
+# Example job boards, read through each ATS vendor's official public job-board API.
+# Format: company (display name), kind (greenhouse | lever | ashby | workable |
+# smartrecruiters), slug (the board identifier in the board's public URL).
+# Checked reachable on 2026-12-03. Boards move: a source that keeps failing shows up in
+# the Sources page with its error, and can be disabled.
+- {company: Datadog, kind: greenhouse, slug: datadog, website: "https://www.datadoghq.com"}
+- {company: Stripe, kind: greenhouse, slug: stripe, website: "https://stripe.com"}
+- {company: Airbnb, kind: greenhouse, slug: airbnb, website: "https://www.airbnb.com"}
+- {company: Spotify, kind: lever, slug: spotify, website: "https://www.spotify.com"}
+- {company: OpenAI, kind: ashby, slug: openai, website: "https://openai.com"}
+- {company: Alan, kind: ashby, slug: alan, website: "https://alan.com", country: FR, startup: true, industries: [insurtech, health]}
+- {company: Hugging Face, kind: workable, slug: hugging-face, website: "https://huggingface.co", startup: true, industries: [ai]}
+- {company: Ubisoft, kind: smartrecruiters, slug: Ubisoft2, website: "https://www.ubisoft.com"}
