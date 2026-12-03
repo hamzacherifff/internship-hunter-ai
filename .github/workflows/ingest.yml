@@ -1,0 +1,46 @@
+# Scheduled ingestion for a hosted deployment (docs/DEPLOYMENT.md).
+# Does nothing until the repository secret HUNTER_DATABASE_URL is set, so forks and
+# clones without a database get a green no-op run.
+name: ingest
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"  # every 6 hours, off the hour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      HUNTER_DATABASE_URL: ${{ secrets.HUNTER_DATABASE_URL }}
+      HUNTER_ENV: production
+      HUNTER_COOKIE_SECURE: "true"
+    steps:
+      - name: Skip when no database is configured
+        if: env.HUNTER_DATABASE_URL == ''
+        run: echo "HUNTER_DATABASE_URL is not set; nothing to do."
+      - uses: actions/checkout@v4
+        if: env.HUNTER_DATABASE_URL != ''
+      - uses: astral-sh/setup-uv@v6
+        if: env.HUNTER_DATABASE_URL != ''
+        with:
+          python-version: "3.12"
+      - if: env.HUNTER_DATABASE_URL != ''
+        run: uv sync --frozen --no-dev
+      - name: Schema, registry, incremental fetch
+        if: env.HUNTER_DATABASE_URL != ''
+        run: |
+          uv run --no-sync hunter-ai migrate
+          uv run --no-sync hunter-ai import-sources ../sources/registry.yaml
+          uv run --no-sync hunter-ai ingest --json

@@ -1,0 +1,20 @@
+# Render Blueprint for the API (free plan). The database is external (Neon, see
+# docs/DEPLOYMENT.md); the web app is deployed separately (Vercel) and proxies /api/*.
+services:
+  - type: web
+    name: internship-hunter-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/healthz
+    autoDeploy: true
+    envVars:
+      - key: HUNTER_ENV
+        value: production
+      - key: HUNTER_COOKIE_SECURE
+        value: "true"
+      - key: HUNTER_DATABASE_URL
+        sync: false  # asked for when the Blueprint is created; never committed
+      - key: HUNTER_ALLOW_SIGNUP
+        value: "true"
