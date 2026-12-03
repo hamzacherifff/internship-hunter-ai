@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { api, type Application, type Recommendation } from "@/lib/api";
+import { api, type Application, type Profile, type Recommendation } from "@/lib/api";
 import { RecommendationCard } from "@/components/recommendation-card";
+import { SetupChecklist } from "@/components/setup-checklist";
 import { Empty, ErrorNote, Input, PageHeader, Skeleton } from "@/components/ui";
 
 export default function RecommendationsPage() {
   const [recs, setRecs] = useState<Recommendation[] | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [tracked, setTracked] = useState<Set<string>>(new Set());
   const [country, setCountry] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -17,9 +19,11 @@ export default function RecommendationsPage() {
     return Promise.all([
       api<Recommendation[]>(`/recommendations?limit=50${q}`),
       api<Application[]>("/applications"),
+      api<Profile>("/profile"),
     ]).then(
-      ([r, apps]) => {
+      ([r, apps, p]) => {
         setRecs(r);
+        setProfile(p);
         setTracked(new Set(apps.map((a) => a.job_id ?? "")));
         setError(null);
       },
@@ -86,6 +90,7 @@ export default function RecommendationsPage() {
         }
       />
       <ErrorNote message={error} />
+      {profile && <SetupChecklist profile={profile} />}
       {recs === null ? (
         <div className="space-y-3">
           {[0, 1, 2].map((i) => <Skeleton key={i} className="h-28" />)}

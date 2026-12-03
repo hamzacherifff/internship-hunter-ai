@@ -9,7 +9,7 @@ import statistics
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 
 from sqlalchemy import select
@@ -192,4 +192,47 @@ def analytics(applications: Sequence[Application]) -> dict[str, object]:
         "positive_rate": len(positive) / len(sent) if sent else None,
         "median_days_to_response": round(statistics.median(delays), 1) if delays else None,
         "applications_per_week": dict(sorted(per_week.items())),
+    }
+
+
+SMALL_COUNT = 5  # counts below this are shown as "<5": no figure can point at one person
+
+
+def _bucket(n: int) -> int | str:
+    return n if n == 0 or n >= SMALL_COUNT else f"<{SMALL_COUNT}"
+
+
+def usage_stats(db: Session, at: datetime | None = None) -> dict[str, object]:
+    """Aggregate usage figures for the operator (`hunter-ai stats`).
+
+    Privacy by construction: computed from the database the service needs anyway, no
+    cookies, no addresses, no per-user rows, nothing sent anywhere; small counts are
+    bucketed. Profile completeness uses the same four facts as the web app's checklist."""
+    from sqlalchemy import func
+
+    from hunter_ai.db.models import Source, User
+
+    at = at or datetime.now(tz=UTC)
+    week_ago = at - timedelta(days=7)
+    users = db.scalar(select(func.count()).select_from(User)) or 0
+    new_users = db.scalar(select(func.count()).where(User.created_at >= week_ago)) or 0
+    complete = 0
+    for p in db.scalars(select(Profile)):
+        if (
+            len(p.summary.strip()) >= 40
+            and len(p.skills) >= 3
+            and (p.earliest_start is not None or p.latest_start is not None)
+            and (p.target_countries or p.authorized_countries)
+        ):
+            complete += 1
+    by_status = Counter(db.scalars(select(Application.status)))
+    sources = list(db.scalars(select(Source).where(Source.enabled.is_(True))))
+    return {
+        "users": _bucket(users),
+        "new_users_7d": _bucket(new_users),
+        "complete_profiles": _bucket(complete),
+        "applications_by_status": {k: _bucket(v) for k, v in sorted(by_status.items())},
+        "active_jobs": db.scalar(select(func.count()).where(Job.expired_at.is_(None))) or 0,
+        "sources_enabled": len(sources),
+        "sources_failing": sum(s.consecutive_failures > 0 for s in sources),
     }

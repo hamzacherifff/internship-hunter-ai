@@ -98,3 +98,33 @@ def test_warm_caches_analyses_active_jobs(db: Session) -> None:
     constraints.no_sponsorship_sentence.cache_clear()
     assert services.warm_caches(db) == 2
     assert constraints.no_sponsorship_sentence.cache_info().currsize >= 1
+
+
+def test_usage_stats_are_aggregate_and_hide_small_counts(db: Session) -> None:
+    from datetime import date
+
+    users = [User(email=f"u{i}@example.com", password_hash="x") for i in range(6)]
+    db.add_all(users)
+    db.flush()
+    db.add(
+        Profile(
+            user_id=users[0].id,
+            summary="Master's student in data science looking for a machine learning internship",
+            skills=["Python", "SQL", "Pandas"],
+            earliest_start=date(2027, 3, 1),
+            target_countries=["FR"],
+        )
+    )
+    db.add(Profile(user_id=users[1].id, summary="short"))
+    db.add_all(
+        Application(user_id=users[0].id, company="A", title="T", status="applied") for _ in range(5)
+    )
+    db.commit()
+    out = services.usage_stats(db)
+    assert out["users"] == 6 and out["new_users_7d"] == 6
+    # One complete profile: shown as "<5", like any small count.
+    assert out["complete_profiles"] == "<5"
+    assert out["applications_by_status"] == {"applied": 5}
+    # No e-mail, id or name anywhere in the output.
+    text = repr(out)
+    assert "@" not in text and users[0].id not in text

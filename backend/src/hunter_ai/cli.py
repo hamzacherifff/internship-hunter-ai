@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import os
 import sys
 from pathlib import Path
@@ -313,6 +314,13 @@ def cmd_embed(args: argparse.Namespace) -> None:
         print(f"{len(jobs)} jobs embedded with {settings.embedding_model}")
 
 
+def cmd_stats(_args: argparse.Namespace) -> None:
+    from hunter_ai.services import usage_stats
+
+    with Session(get_engine()) as db:
+        print(json.dumps(usage_stats(db), indent=2))
+
+
 def cmd_serve(args: argparse.Namespace) -> None:
     import uvicorn
 
@@ -361,6 +369,9 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("embed", help="compute missing job embeddings (needs --extra semantic)")
     p.add_argument("--limit", type=int, default=5000)
     p.set_defaults(func=cmd_embed)
+    sub.add_parser(
+        "stats", help="aggregate usage figures (no personal data, small counts hidden)"
+    ).set_defaults(func=cmd_stats)
     p = sub.add_parser("serve", help="run the API")
     p.add_argument("--host", default="127.0.0.1")
     # PORT: set by most hosting platforms (Render, Koyeb, Cloud Run...).
