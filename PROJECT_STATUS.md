@@ -1,0 +1,79 @@
+# Project status
+
+Last updated: 2026-12-03. Every "verified" line was run on that date; anything not run
+is listed as such. Machine: Windows 11, 12 logical CPUs, Docker Desktop 29.7 (WSL2).
+
+## Summary
+
+| Area | State |
+|---|---|
+| Backend API, ingestion, matching engine | working, tested |
+| Web app | working, checked in a browser and by the end-to-end script |
+| PostgreSQL + pgvector | verified (migrations from empty, whole suite, Compose stack) |
+| Public benchmark | see [Evaluation](#evaluation) |
+| Human-labelled evaluation | **not started**: needs annotations by a person |
+| Public GitHub repository | **not created yet** (waiting for the owner's decision on the commit e-mail) |
+| Hosted deployment | **not deployed**: configuration ready, needs the owner's free accounts |
+
+## Verified
+
+**Tests and static checks** (local; CI has not run yet because the repository is not on
+GitHub):
+- backend: ruff lint and format, mypy `--strict` on `src`, `tests`, `scripts`: clean;
+- backend tests: 89 passed and 2 skipped (PostgreSQL-only) on SQLite; 91 passed on
+  PostgreSQL 16 + pgvector;
+- frontend: ESLint and `tsc --noEmit` clean; production build succeeds (Docker image).
+
+**Docker and database**
+- both images build; `docker compose up -d --build` starts PostgreSQL + pgvector, the
+  API and the web app; migrations apply from an empty database;
+- production image run with `HUNTER_ENV=production`, `PORT=10000` and a plain
+  `postgres://` URL: starts, migrates, reports healthy, hides `/api/docs`; 86 MiB of
+  memory after start (web app: 38 MiB).
+
+**End to end** (`backend/scripts/smoke_e2e.py` through the web proxy, real database):
+14 of 14 steps pass: sign-up, sign-in, CSRF enforcement, profile, résumé upload,
+recommendations with explanations, feedback, application tracking and analytics,
+isolation between two users, market pages, export, account deletion.
+
+**Ingestion**
+- registry: 122 job boards for 121 companies in 10 countries (US 33, FR 25, GB 21, DE 16,
+  SG 7, NL 6, CA 5, CH 5, SA 2, AE 2), each confirmed against the vendor's API;
+- one full run: 122 sources, 0 failures, 181 requests, 38 s, 448 internships stored;
+- second run: incremental and idempotent (0 new postings, 1 expired).
+
+**Performance**: recommendations on 448 postings went from 7.3 s to 0.4 s (warm) after
+caching the user-independent text analysis; old and new code gave identical results on
+300 postings × 216 profiles.
+
+**Security** (details in [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md)):
+- gitleaks (history and working tree) and trufflehog: no secret found;
+- pip-audit and npm audit: no known vulnerability at the time of the audit;
+- adversarial tests: PDF decompression bomb refused in 0.1 s, forged `X-Forwarded-For`
+  ignored, cross-user access returns 404, `javascript:` URLs never stored.
+
+**Product**: onboarding checklist on the first screen, feedback via GitHub issue forms,
+`hunter-ai stats` for aggregate usage figures (no personal data).
+
+## Evaluation
+
+See [docs/EVALUATION.md](docs/EVALUATION.md).
+
+## Known limitations
+
+- Evaluation uses machine labels only (private silver labels, public proxy labels).
+- The sign-up rate limit is site-wide behind the bundled proxy; rate limits are in memory.
+- No e-mail verification, password reset or multi-factor authentication.
+- CSP allows inline scripts (Next.js bootstrap).
+- Companies whose job boards are not on the five supported vendors are not covered;
+  Workable answered HTTP 429 to this machine after repeated discovery runs.
+- Semantic layer needs more memory than a free 512 MB instance.
+
+## Waiting for the owner
+
+1. Commit author e-mail: keep it or rewrite the history to the GitHub no-reply address
+   before the first push (privacy decision).
+2. Create free accounts on Neon, Render and Vercel, then follow
+   [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); add the `HUNTER_DATABASE_URL` secret for
+   scheduled ingestion.
+3. Annotate postings for the human-labelled evaluation (see docs/EVALUATION.md).
