@@ -8,6 +8,7 @@ from collections.abc import Sequence
 import pytest
 
 from hunter_ai.evaluation.stats import (
+    METRICS,
     auc,
     bootstrap,
     evaluate,
@@ -58,3 +59,24 @@ def test_paired_bootstrap_detects_a_clearly_better_method() -> None:
     assert c.p_not_better == 0.0
     same = paired_bootstrap(perfect, perfect, gains, auc, runs=200)
     assert same.diff == 0.0 and same.p_not_better == 1.0
+
+
+def test_auc_counts_tied_pairs_as_half() -> None:
+    # One positive and one negative with the same score: a coin flip, AUC 0.5 whatever
+    # the order in which they are listed.
+    assert auc(ranked([1.0, 1.0], [2, 0])) == 0.5
+    assert auc(ranked([1.0, 1.0], [0, 2])) == 0.5
+    # Without ties the result is unchanged.
+    assert auc(ranked([0.9, 0.5, 0.1], [2, 0, 2])) == 0.5
+    assert auc(ranked([0.9, 0.5, 0.1], [2, 2, 0])) == 1.0
+
+
+def test_bootstrap_breaks_ties_like_the_full_set() -> None:
+    # 30 postings tied at the top, the 10 relevant ones listed first: on the full set
+    # P@10 = 1. Each draw must break the ties the same way (by original index), so the
+    # interval reaches 1; breaking them by position in the draw gave about 0.3.
+    scores = [1.0] * 30 + [0.0] * 370
+    gains = [2.0] * 10 + [0.0] * 390
+    e = bootstrap(scores, gains, METRICS["P@10"], runs=300)
+    assert e.value == 1.0
+    assert e.high == 1.0, e

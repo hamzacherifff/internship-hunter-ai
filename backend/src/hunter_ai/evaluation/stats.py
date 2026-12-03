@@ -23,10 +23,32 @@ Metric = Callable[[Sequence[float]], float | None]  # ranked gains -> value
 POSITIVE = 2.0
 
 
-def ranked(scores: Sequence[float], gains: Sequence[float]) -> list[float]:
-    """Gains in ranking order (descending score; ties keep the original order)."""
-    order = sorted(range(len(scores)), key=lambda i: (-scores[i], i))
-    return [gains[i] for i in order]
+class Ranking(list[float]):
+    """Gains in ranking order, plus which positions share the same score (`tie_groups`:
+    one group number per position, equal numbers = tied). Top-k metrics read only the
+    gains; AUC uses the groups to count a tied (positive, negative) pair as one half."""
+
+    tie_groups: list[int]
+
+
+def ranked(
+    scores: Sequence[float], gains: Sequence[float], keys: Sequence[int] | None = None
+) -> Ranking:
+    """Gains in ranking order: descending score, ties broken by `keys` (default: position).
+
+    The bootstrap passes the ORIGINAL index of each drawn posting as its key, so ties are
+    broken the same way in every draw as on the full set. (Breaking them by position in
+    the draw, which is random, made the intervals of tie-heavy methods inconsistent with
+    their point estimate.)"""
+    k = keys if keys is not None else range(len(scores))
+    order = sorted(range(len(scores)), key=lambda i: (-scores[i], k[i]))
+    out = Ranking(gains[i] for i in order)
+    groups: list[int] = []
+    for pos, i in enumerate(order):
+        same = pos > 0 and scores[i] == scores[order[pos - 1]]
+        groups.append(groups[-1] if same else pos)
+    out.tie_groups = groups
+    return out
 
 
 def precision_at(k: int) -> Metric:
@@ -59,15 +81,23 @@ def mrr(g: Sequence[float]) -> float | None:
 
 
 def auc(g: Sequence[float]) -> float | None:
-    """ROC AUC by pair counting (Mann-Whitney U). None when a class is missing."""
-    good = negatives = n_pos = n_neg = 0
-    for x in reversed(g):  # from worst to best
-        if x >= POSITIVE:
-            n_pos += 1
-            good += negatives
-        elif x == 0:
-            n_neg += 1
-            negatives += 1
+    """ROC AUC by pair counting (Mann-Whitney U): share of (positive, negative) pairs where
+    the positive is ranked above; a pair with EQUAL scores counts 1/2 (needs a `Ranking`;
+    a plain list is taken as having no ties). None when a class is missing."""
+    groups = g.tie_groups if isinstance(g, Ranking) else list(range(len(g)))
+    good = 0.0
+    negatives_below = n_pos = n_neg = 0
+    pos = len(g)
+    while pos > 0:  # walk tie groups from worst to best
+        start = groups[pos - 1]
+        group = g[start:pos]
+        p = sum(x >= POSITIVE for x in group)
+        n = sum(x == 0 for x in group)
+        good += p * negatives_below + 0.5 * p * n
+        negatives_below += n
+        n_pos += p
+        n_neg += n
+        pos = start
     return good / (n_pos * n_neg) if n_pos and n_neg else None
 
 
@@ -117,7 +147,7 @@ def bootstrap(
     value = metric(ranked(scores, gains))
     values = []
     for idx in _resamples(len(gains), runs, seed):
-        v = metric(ranked([scores[i] for i in idx], [gains[i] for i in idx]))
+        v = metric(ranked([scores[i] for i in idx], [gains[i] for i in idx], idx))
         if v is not None:
             values.append(v)
     if not values:
@@ -138,8 +168,8 @@ def paired_bootstrap(
     diffs = []
     for idx in _resamples(len(gains), runs, seed):
         g = [gains[i] for i in idx]
-        va = metric(ranked([scores_a[i] for i in idx], g))
-        vb = metric(ranked([scores_b[i] for i in idx], g))
+        va = metric(ranked([scores_a[i] for i in idx], g, idx))
+        vb = metric(ranked([scores_b[i] for i in idx], g, idx))
         if va is not None and vb is not None:
             diffs.append(va - vb)
     if not diffs:
@@ -166,7 +196,7 @@ def evaluate(
         full = ranked(scores, gains)
         per_metric: dict[str, list[float]] = {m: [] for m in METRICS}
         for idx in samples:
-            g = ranked([scores[i] for i in idx], [gains[i] for i in idx])
+            g = ranked([scores[i] for i in idx], [gains[i] for i in idx], idx)
             for m, fn in METRICS.items():
                 if (v := fn(g)) is not None:
                     per_metric[m].append(v)
