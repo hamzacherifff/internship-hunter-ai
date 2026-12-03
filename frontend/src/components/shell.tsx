@@ -7,6 +7,9 @@ import { ApiError, api, setCsrf, type User } from "@/lib/api";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cx, Skeleton } from "@/components/ui";
 
+const FEEDBACK_URL =
+  "https://github.com/hamzacherifff/internship-hunter-ai/issues/new?template=feedback.yml";
+
 const NAV = [
   ["/app", "Recommendations"],
   ["/app/applications", "Applications"],
@@ -61,6 +64,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
         );
       })}
+      {/* Opens the project's public issue form; the app itself collects nothing. */}
+      <a
+        href={FEEDBACK_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="rounded-md px-3 py-2 text-sm text-muted hover:bg-subtle hover:text-fg"
+      >
+        Feedback ↗
+      </a>
     </nav>
   );
 

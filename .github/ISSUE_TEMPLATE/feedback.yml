@@ -1,0 +1,25 @@
+name: Feedback
+description: Tell us what works, what does not, what is missing.
+labels: [feedback]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. This form is public: do not paste your résumé, e-mail address or
+        anything you would not post on a public forum.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Recommendations, Explanations, Profile and résumé, Applications tracking, Sign-up and account, Something else]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, or what would help?
+    validations: { required: true }
+  - type: textarea
+    id: posting
+    attributes:
+      label: Posting concerned (optional)
+      description: A link to a public job posting, if the feedback is about one ranking.
