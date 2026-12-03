@@ -19,6 +19,8 @@ from hunter_ai.db.models import Base
 from hunter_ai.db.session import make_engine
 
 PG_URL = os.environ.get("HUNTER_TEST_DATABASE_URL", "")
+# The API's start-up warm-up thread opens the configured database: never in tests.
+os.environ["HUNTER_WARM_CACHES"] = "false"
 
 
 @pytest.fixture

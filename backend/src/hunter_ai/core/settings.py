@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     user_agent: str = "hunter-ai/0.1 (+https://github.com/hamzacherifff/internship-hunter-ai)"
     # Self-service sign-up can be closed on a public demo instance.
     allow_signup: bool = True
+    warm_caches: bool = True  # pre-analyse postings at start-up (first request faster)
     # Reverse proxies whose X-Forwarded-For header is trusted (comma-separated IPs or CIDR
     # networks). The bundled Next.js proxy forwards the client's header unchanged and does
     # not append the client address, so trusting it would let clients choose their IP:

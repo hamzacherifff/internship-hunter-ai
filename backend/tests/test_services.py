@@ -89,3 +89,12 @@ def test_analytics_median_delay() -> None:
     out = services.analytics(apps)
     assert out["median_days_to_response"] == 4.0
     assert out["positive_rate"] == 0.0 and out["applications_per_week"] == {"2026-W45": 3}
+
+
+def test_warm_caches_analyses_active_jobs(db: Session) -> None:
+    from hunter_ai.matching import constraints
+
+    _jobs(db, [None, None])
+    constraints.no_sponsorship_sentence.cache_clear()
+    assert services.warm_caches(db) == 2
+    assert constraints.no_sponsorship_sentence.cache_info().currsize >= 1

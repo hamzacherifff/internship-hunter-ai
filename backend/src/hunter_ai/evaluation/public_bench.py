@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import random
 import re
 import time
 import tracemalloc
@@ -276,8 +277,16 @@ def run(
     split: str = "test",
     embedder: Embedder | None = None,
     runs: int = 1000,
+    seed: int = 0,
 ) -> BenchResult:
     selected = [j for j in jobs if split_of(j.id) == split]
+    # Shuffle once with a fixed seed: ranking breaks ties by input order, and the corpus is
+    # grouped by company, so without this a method with many tied scores (skill overlap)
+    # would be scored partly on file order. Found on the first public run (2026-12-03),
+    # whose results were discarded.
+    # Sorting by id first makes the order independent of how the corpus file was written.
+    selected.sort(key=lambda j: j.id)
+    random.Random(seed).shuffle(selected)  # noqa: S311 (reproducible order, not security)
     fams = [family(j.title) for j in selected]
     masked = [mask_title(j) for j in selected]
 

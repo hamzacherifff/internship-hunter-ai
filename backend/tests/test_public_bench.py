@@ -78,3 +78,13 @@ def test_corpus_round_trip_with_unicode_line_separators(tmp_path: Path) -> None:
     path = tmp_path / "corpus.jsonl"
     path.write_text(json.dumps(job.__dict__, ensure_ascii=False) + "\n", encoding="utf-8")
     assert load_corpus(path) == [job]
+
+
+def test_results_do_not_depend_on_corpus_order() -> None:
+    # Regression: ties were broken by input order, which follows companies in the corpus.
+    jobs = [JobPosting(f"j{i}", "Data Engineer", "A", "Build SQL pipelines.") for i in range(30)]
+    jobs += [JobPosting(f"k{i}", "Account Executive", "B", "Build SQL reports.") for i in range(30)]
+    personas = load_personas([{"name": "D", "target": "data", "summary": "SQL", "skills": ["SQL"]}])
+    a = run(jobs, personas, runs=20).personas[0].metrics
+    b = run(list(reversed(jobs)), personas, runs=20).personas[0].metrics
+    assert a["skill_overlap"]["NDCG@10"].value == b["skill_overlap"]["NDCG@10"].value
