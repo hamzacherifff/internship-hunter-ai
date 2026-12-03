@@ -111,6 +111,9 @@ and shown, never fetched.
 - Data stored about a user: e-mail, display name, password hash, sessions, profile,
   résumé text, feedback, applications and their history. No tracking cookies, no
   third-party scripts, no analytics in the application.
+- Operator figures come from `hunter-ai stats`: aggregate counts computed from the
+  database, counts below 5 shown as "<5", no addresses or identifiers, nothing sent.
+- Feedback goes through public GitHub issue forms, which warn not to paste personal data.
 - `GET /api/account/export` returns all of it as JSON; `DELETE /api/account` deletes the
   user and, by `ON DELETE CASCADE`, every personal row (tested on SQLite and PostgreSQL).
 - Logs: uvicorn access logs (address, path, status); no request bodies.
