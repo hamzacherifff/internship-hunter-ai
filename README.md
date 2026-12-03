@@ -98,7 +98,7 @@ ONNX), fusion, and a cross-encoder.
   (0.717, 95% CI 0.67 to 0.76).
 - Embeddings brought no significant gain on these labels; the cross-encoder made the top
   of the ranking worse and cost about 10 s per query on CPU.
-- ONNX Runtime gave the same ranking as PyTorch with half the memory.
+- ONNX Runtime gave the same metrics as PyTorch (AUC 0.677 both) with half the memory.
 
 So the default engine is lexical, and embeddings are an optional ONNX layer. The data
 behind these numbers is private and is not in this repository; the method, its limits
