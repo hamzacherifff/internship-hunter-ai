@@ -206,9 +206,11 @@ def _resume_out(r: Resume, languages: list[str], warnings: list[str]) -> s.Resum
 
 
 @router.post("/resumes", status_code=201, tags=["profile"])
-async def upload_resume(file: UploadFile, user: CurrentUser, db: Db) -> s.ResumeOut:
+def upload_resume(file: UploadFile, user: CurrentUser, db: Db) -> s.ResumeOut:
+    # A plain `def`: FastAPI runs it in a worker thread, so parsing a large or crafted PDF
+    # (CPU-bound) cannot block the event loop that serves every other request.
     limit = get_settings().max_upload_bytes
-    data = await file.read(limit + 1)
+    data = file.file.read(limit + 1)
     if len(data) > limit:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "file too large")
     name = (file.filename or "resume").replace("\\", "/").split("/")[-1][:255]
