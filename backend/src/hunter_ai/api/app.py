@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+import logging
+import threading
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,10 +24,35 @@ SECURITY_HEADERS = {
 }
 
 
+log = logging.getLogger("hunter_ai")
+
+
+def _warm() -> None:
+    from sqlalchemy.orm import Session
+
+    from hunter_ai.db.session import get_engine
+    from hunter_ai.services import warm_caches
+
+    try:
+        with Session(get_engine()) as db:
+            log.info("text caches warmed for %d postings", warm_caches(db))
+    except Exception:  # the API works without it, only the first request is slower
+        log.exception("cache warm-up failed")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    # In a background thread: the API answers (health checks included) while it runs.
+    if get_settings().warm_caches:
+        threading.Thread(target=_warm, name="warm-caches", daemon=True).start()
+    yield
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     settings.check_production()
     app = FastAPI(
+        lifespan=lifespan,
         title="Internship Hunter AI",
         version=__version__,
         # Interactive docs only outside production (smaller attack surface).

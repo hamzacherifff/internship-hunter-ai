@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Literal
 
 from hunter_ai.matching.constraints import Check, Constraints, run_checks
@@ -159,11 +160,37 @@ def explain(
     return lines
 
 
+@lru_cache(maxsize=8192)
+def _job_tokens(text: str) -> list[str]:
+    # Cached by posting text; callers only read the list (BM25 / TF-IDF build new dicts).
+    return tokenize(text)
+
+
+def warm_text_caches(jobs: Sequence[JobPosting]) -> None:
+    """Run the user-independent text analysis of these postings once, so that the first
+    recommendation request after a start does not pay for it (see constraints.TEXT_CACHE)."""
+    from hunter_ai.matching import constraints as k
+
+    for job in jobs:
+        text = job.title + "\n" + job.description
+        extract_skills(text)
+        _job_tokens(job.text())
+        for analyse in (
+            k.duration_mention,
+            k.start_mention,
+            k.final_year_requirement,
+            k.degree_requirement,
+            k.language_requirements,
+            k.no_sponsorship_sentence,
+        ):
+            analyse(text)
+
+
 def lexical_relevance(
     profile: CandidateProfile, jobs: Sequence[JobPosting], alpha: float = 0.5
 ) -> list[float]:
     """Min-max fusion of BM25 and TF-IDF, in [0, 1] (relative to the batch)."""
-    docs = [tokenize(j.text()) for j in jobs]
+    docs = [_job_tokens(j.text()) for j in jobs]
     query = tokenize(profile.query_text())
     return hybrid(BM25Index(docs).scores(query), TfidfIndex(docs).scores(query), alpha)
 

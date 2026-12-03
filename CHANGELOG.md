@@ -1,0 +1,47 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-03
+
+First public version.
+
+### Added
+- Ingestion from the public job-board APIs of Greenhouse, Lever, Ashby, Workable and
+  SmartRecruiters: async client with per-host concurrency limit and request spacing,
+  retries with backoff and `Retry-After`, cross-source deduplication, expiry with an
+  empty-listing guard, per-source health, incremental runs with failure backoff,
+  structured JSON logs.
+- `hunter-ai discover` and a registry of 122 boards for 121 companies in 10 countries,
+  each checked against the vendor's API, with identity checks and a review list.
+- Explainable matching engine: BM25 + TF-IDF relevance, skill taxonomy, title domain,
+  eligibility checks with quoted evidence (dates, duration, languages, country and work
+  authorisation, final year, degree level), confidence level, Rocchio feedback; optional
+  ONNX sentence embeddings fused by RRF.
+- Résumé upload (PDF, text) with suggested skills, sections and languages; the file is
+  never stored.
+- Application tracking with dated status history and analytics.
+- Accounts with Argon2id, hashed session tokens, CSRF protection, rate limits, data
+  export and account deletion.
+- Web app (Next.js, Tailwind): recommendations with explanations, job detail, profile,
+  applications, analytics, companies, sources, settings; light and dark themes.
+- Public benchmark (`hunter-ai bench-fetch`, `bench-run`) on public postings with machine
+  proxy labels and synthetic personas.
+- Docker images, Docker Compose stack (PostgreSQL + pgvector), CI (lint, strict typing,
+  tests on SQLite and PostgreSQL, builds, dependency audits, secret scan).
+
+### Fixed (found while validating this release)
+- RRF gave tied scores different ranks depending on database row order.
+- A crafted PDF could take about a minute and 640 MiB to parse; strict limits now refuse
+  it in 0.1 s.
+- Behind the web proxy every visitor shares one address, so the sign-up limit (5 per
+  hour per address) was in effect 5 per hour for the whole site. Now configurable
+  (`HUNTER_SIGNUPS_PER_HOUR`, default 30) and documented; forwarded headers are trusted
+  only from configured proxies.
+- Posting links from vendors are kept only if they are http(s).
+- Companies imported without industries were stored with a JSON null and broke the
+  companies page.
+- PhD-only postings were not flagged for master's students.

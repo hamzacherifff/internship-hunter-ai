@@ -145,6 +145,17 @@ def _index(
 
 def extract_skills(text: str, taxonomy: dict[str, tuple[str, ...]] = TAXONOMY) -> list[str]:
     """Taxonomy skills mentioned in the text, in taxonomy order."""
+    if taxonomy is TAXONOMY:  # the common case: cached by text (postings repeat per request)
+        return list(_extract_default(text))
+    return _extract(text, taxonomy)
+
+
+@lru_cache(maxsize=8192)
+def _extract_default(text: str) -> tuple[str, ...]:
+    return tuple(_extract(text, TAXONOMY))
+
+
+def _extract(text: str, taxonomy: dict[str, tuple[str, ...]]) -> list[str]:
     by_ngram, acronym_re, acronyms = _index(tuple(taxonomy.items()))
     tokens = TOKEN.findall(fold(text))
     found: set[str] = set()

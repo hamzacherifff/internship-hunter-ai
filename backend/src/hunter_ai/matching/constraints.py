@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import date
+from functools import lru_cache
 from typing import Literal
 
 Verdict = Literal["ok", "issue", "unknown"]
@@ -79,8 +80,20 @@ MONTH_NUMBERS = {
 }  # fmt: skip
 
 
+# Text-only analysis is cached by posting text: it does not depend on the user, and a
+# request ranks hundreds of postings (measured 2026-12-03: 448 postings took 7 s per
+# request without these caches). Each check = cached "what the posting says" + a cheap
+# "what it means for this user" verdict.
+TEXT_CACHE = 8192
+
+
+@lru_cache(maxsize=TEXT_CACHE)
+def _sentences(text: str) -> tuple[str, ...]:
+    return tuple(s.strip() for s in re.split(r"(?<=[.!?;])\s+|\n", text) if s.strip())
+
+
 def sentences(text: str) -> list[str]:
-    return [s.strip() for s in re.split(r"(?<=[.!?;])\s+|\n", text) if s.strip()]
+    return list(_sentences(text))
 
 
 # ------------------------------------------------------------------ duration
@@ -99,9 +112,19 @@ LOWER_BOUND = re.compile(
 CONTEXT_WINDOW = 80  # characters around the duration where "internship" must appear
 
 
-def check_duration(text: str, c: Constraints) -> Check:
-    lo_ok, hi_ok = c.duration_months
-    for s in sentences(text):
+@dataclass(frozen=True)
+class DurationMention:
+    sentence: str
+    phrase: str
+    months: tuple[float, float]
+    lower_bound: bool  # "at least N months"
+    preference: bool  # "ideally 6 months"
+
+
+@lru_cache(maxsize=TEXT_CACHE)
+def duration_mention(text: str) -> DurationMention | None:
+    """The first internship duration the posting states."""
+    for s in _sentences(text):
         m = DURATION.search(s)
         if not m or not CONTEXT.search(
             s[max(0, m.start() - CONTEXT_WINDOW) : m.end() + CONTEXT_WINDOW]
@@ -110,13 +133,24 @@ def check_duration(text: str, c: Constraints) -> Check:
         a = int(m[1])
         b = int(m[2]) if m[2] else a
         months = (a, b) if m[3].lower().startswith(("month", "mois")) else (a / 4.33, b / 4.33)
-        if LOWER_BOUND.search(s[: m.start()]):
+        return DurationMention(
+            s, m[0], months, bool(LOWER_BOUND.search(s[: m.start()])), bool(PREFERENCE.search(s))
+        )
+    return None
+
+
+def check_duration(text: str, c: Constraints) -> Check:
+    lo_ok, hi_ok = c.duration_months
+    found = duration_mention(text)
+    if found is not None:
+        s, months, phrase = found.sentence, found.months, found.phrase
+        if found.lower_bound:
             months = (months[0], float(hi_ok))  # "at least N": up to hi_ok is possible
-        if months[1] < lo_ok and not PREFERENCE.search(s):
-            return Check("duration", "issue", f"{m[0]} is shorter than {lo_ok} months", s)
-        if months[0] > hi_ok and not PREFERENCE.search(s):
-            return Check("duration", "issue", f"{m[0]} is longer than {hi_ok} months", s)
-        return Check("duration", "ok", f"{m[0]} fits {lo_ok}-{hi_ok} months", s)
+        if months[1] < lo_ok and not found.preference:
+            return Check("duration", "issue", f"{phrase} is shorter than {lo_ok} months", s)
+        if months[0] > hi_ok and not found.preference:
+            return Check("duration", "issue", f"{phrase} is longer than {hi_ok} months", s)
+        return Check("duration", "ok", f"{phrase} fits {lo_ok}-{hi_ok} months", s)
     return Check("duration", "unknown", "duration not stated")
 
 
@@ -142,16 +176,26 @@ def start_months(phrase: str) -> list[tuple[int, int]]:
     return found
 
 
-def check_start(text: str, c: Constraints) -> Check:
-    earliest = (c.earliest_start.year, c.earliest_start.month)
-    latest = (c.latest_start.year, c.latest_start.month)
-    for s in sentences(text):
+@lru_cache(maxsize=TEXT_CACHE)
+def start_mention(text: str) -> tuple[str, tuple[tuple[int, int], ...], bool] | None:
+    """(sentence, start months, flexible) of the first stated start date."""
+    for s in _sentences(text):
         if not START_PATTERN.search(s):
             continue
         dates = start_months(s)
         if not dates or PREFERENCE.search(s):  # "ideally January": a wish, not a rule
             continue
         flexible = re.search(r"\bor later\b|ou plus tard|flexib|rolling|onwards?", s, re.I)
+        return s, tuple(dates), flexible is not None
+    return None
+
+
+def check_start(text: str, c: Constraints) -> Check:
+    earliest = (c.earliest_start.year, c.earliest_start.month)
+    latest = (c.latest_start.year, c.latest_start.month)
+    found = start_mention(text)
+    if found is not None:
+        s, dates, flexible = found
         if max(dates) < earliest and not flexible:
             return Check("start", "issue", "start date is before your availability", s)
         if min(dates) > latest:
@@ -163,8 +207,9 @@ def check_start(text: str, c: Constraints) -> Check:
 # ------------------------------------------------------------------ final year
 
 
+@lru_cache(maxsize=TEXT_CACHE)
 def final_year_requirement(text: str) -> str | None:
-    for s in sentences(text):
+    for s in _sentences(text):
         if FINAL_YEAR.search(s) and not PREFERENCE.search(s):
             return s
     return None
@@ -204,16 +249,32 @@ REQUIRED = re.compile(
 )
 
 
-def check_languages(text: str, c: Constraints) -> Check:
-    met: str | None = None
-    for s in sentences(text):
+LANGUAGE_PATTERNS = {
+    lang: re.compile("|".join(rf"\b{re.escape(n)}\b" for n in names), re.I)
+    for lang, names in LANGUAGE_NAMES.items()
+}
+
+
+@lru_cache(maxsize=TEXT_CACHE)
+def language_requirements(text: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """(sentence, languages it requires) for each requirement sentence, in order."""
+    out = []
+    for s in _sentences(text):
         if not REQUIRED.search(s) or PREFERENCE.search(s) or re.search(r"\bplus\b|a plus", s):
             continue
-        for lang, names in LANGUAGE_NAMES.items():
-            if any(re.search(rf"\b{re.escape(n)}\b", s, re.I) for n in names):
-                if lang not in c.languages:
-                    return Check("languages", "issue", f"{lang.title()} required", s)
-                met = met or s
+        langs = tuple(lang for lang, pattern in LANGUAGE_PATTERNS.items() if pattern.search(s))
+        if langs:
+            out.append((s, langs))
+    return tuple(out)
+
+
+def check_languages(text: str, c: Constraints) -> Check:
+    met: str | None = None
+    for s, langs in language_requirements(text):
+        for lang in langs:
+            if lang not in c.languages:
+                return Check("languages", "issue", f"{lang.title()} required", s)
+            met = met or s
     if met:
         return Check("languages", "ok", "required languages spoken", met)
     return Check("languages", "unknown", "no language requirement found")
@@ -240,6 +301,7 @@ TEXT_DEGREE = (
 )
 
 
+@lru_cache(maxsize=TEXT_CACHE)
 def degree_requirement(text: str) -> tuple[str, str] | None:
     """(required level, quote): from the title first (its first line), then from an explicit
     requirement sentence. "PhD is a plus" is a preference, not a requirement."""
@@ -247,7 +309,7 @@ def degree_requirement(text: str) -> tuple[str, str] | None:
     for level, pattern in TITLE_DEGREE:
         if pattern.search(title):
             return level, title
-    for s in sentences(text):
+    for s in _sentences(text):
         if PREFERENCE.search(s) or re.search(r"\bplus\b", s):
             continue
         for level, pattern in TEXT_DEGREE:
@@ -283,12 +345,17 @@ NO_SPONSOR = re.compile(
 )
 
 
+@lru_cache(maxsize=TEXT_CACHE)
+def no_sponsorship_sentence(text: str) -> str | None:
+    return next((s for s in _sentences(text) if NO_SPONSOR.search(s)), None)
+
+
 def check_work_authorization(text: str, country: str | None, c: Constraints) -> Check:
-    for s in sentences(text):
-        if NO_SPONSOR.search(s):
-            if country and country in c.authorized_countries:
-                return Check("work_authorization", "ok", f"authorized to work in {country}", s)
-            return Check("work_authorization", "issue", "no visa sponsorship stated", s)
+    s = no_sponsorship_sentence(text)
+    if s is not None:
+        if country and country in c.authorized_countries:
+            return Check("work_authorization", "ok", f"authorized to work in {country}", s)
+        return Check("work_authorization", "issue", "no visa sponsorship stated", s)
     return Check("work_authorization", "unknown", "sponsorship policy not stated")
 
 

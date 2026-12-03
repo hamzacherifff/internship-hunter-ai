@@ -77,6 +77,20 @@ class Ranked:
     feedback: str | None
 
 
+def warm_caches(db: Session) -> int:
+    """Pre-analyse the postings a recommendation request will score (API start-up)."""
+    from hunter_ai.matching.recommend import warm_text_caches
+
+    jobs = db.scalars(
+        select(Job)
+        .where(Job.expired_at.is_(None))
+        .order_by(Job.last_seen.desc())
+        .limit(MAX_CANDIDATES)
+    ).all()
+    warm_text_caches([posting(j) for j in jobs])
+    return len(jobs)
+
+
 def recommendations(
     db: Session, profile: Profile, limit: int = 50, country: str | None = None
 ) -> list[Ranked]:
