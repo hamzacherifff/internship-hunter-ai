@@ -32,6 +32,12 @@ First public version.
   proxy labels and synthetic personas.
 - Docker images, Docker Compose stack (PostgreSQL + pgvector), CI (lint, strict typing,
   tests on SQLite and PostgreSQL, builds, dependency audits, secret scan).
+- Free-tier deployment: Render blueprint, scheduled ingestion workflow, `PORT` support,
+  plain `postgres://` URLs accepted; guide in `docs/DEPLOYMENT.md`.
+
+### Changed
+- Recommendations 18 times faster on 448 postings (7.3 s to 0.4 s, measured locally):
+  the user-independent text analysis of postings is cached and warmed at start-up.
 
 ### Fixed (found while validating this release)
 - RRF gave tied scores different ranks depending on database row order.
@@ -45,3 +51,8 @@ First public version.
 - Companies imported without industries were stored with a JSON null and broke the
   companies page.
 - PhD-only postings were not flagged for master's students.
+- Benchmark: results depended on the order of the corpus file (ties); inside bootstrap
+  draws ties were broken differently than on the full set, so an interval could exclude
+  its own point estimate; AUC counted tied pairs as fully right or wrong instead of one
+  half.
+- A posting text containing U+2028 broke the benchmark corpus reader.
