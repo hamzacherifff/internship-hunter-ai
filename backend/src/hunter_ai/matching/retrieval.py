@@ -102,11 +102,15 @@ def hybrid(a: Sequence[float], b: Sequence[float], alpha: float = 0.5) -> list[f
 
 
 def ranks(scores: Sequence[float]) -> list[int]:
-    """Rank of each document (0 = best). Ties: original order decides."""
-    order = sorted(range(len(scores)), key=lambda i: (-scores[i], i))
+    """Rank of each document (0 = best). Equal scores share the best rank of their group
+    ("1224" competition ranking): if ties were broken by position, the order in which the
+    database returned the rows would decide, and in RRF that arbitrary rank would outweigh
+    the other signal (the bug this replaced)."""
+    order = sorted(range(len(scores)), key=lambda i: -scores[i])
     out = [0] * len(scores)
     for r, i in enumerate(order):
-        out[i] = r
+        prev = order[r - 1] if r else None
+        out[i] = out[prev] if prev is not None and scores[prev] == scores[i] else r
     return out
 
 

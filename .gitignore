@@ -25,3 +25,6 @@ next-env.d.ts
 Thumbs.db
 # Local tooling
 .claude/
+
+# Public benchmark corpus (fetched posting text, never committed)
+.bench/
