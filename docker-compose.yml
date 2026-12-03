@@ -21,6 +21,9 @@ services:
       HUNTER_ENV: development  # cookies without HTTPS on localhost
       HUNTER_CORS_ORIGINS: '["http://localhost:3000"]'
     ports: ["127.0.0.1:8000:8000"]
+    # Job-board lists, read-only: `docker compose exec api hunter-ai import-sources
+    # /app/sources/example.yaml`.
+    volumes: ["./sources:/app/sources:ro"]
     depends_on:
       db: { condition: service_healthy }
 

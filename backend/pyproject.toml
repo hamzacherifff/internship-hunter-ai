@@ -58,6 +58,7 @@ select = ["E", "F", "I", "UP", "B", "S", "SIM"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101", "S105", "S106"]
+"scripts/smoke_e2e.py" = ["S101"]  # a test script: asserts are the checks
 "src/hunter_ai/db/migrations/*" = ["E501"]
 
 [tool.mypy]

@@ -127,6 +127,12 @@ def test_fusions() -> None:
     assert minmax([]) == []
     assert hybrid([0, 10], [1, 0], alpha=0.5) == [0.5, 0.5]
     assert ranks([0.1, 0.9, 0.5]) == [2, 0, 1]
+    assert ranks([0.5, 0.9, 0.5, 0.1]) == [1, 0, 1, 3]  # ties share a rank
+    # Regression: a tie in one list must leave the decision to the other list, whatever
+    # the input order (it used to depend on the order the database returned the rows).
+    for lexical, semantic in (([1.0, 1.0], [0.2, 0.8]), ([1.0, 1.0], [0.8, 0.2])):
+        fused = reciprocal_rank_fusion(lexical, semantic)
+        assert (fused[1] > fused[0]) == (semantic[1] > semantic[0])
     fused = reciprocal_rank_fusion([3, 2, 1], [1, 3, 2])
     assert fused[0] == pytest.approx(1 / 61 + 1 / 63)
     with pytest.raises(ValueError):

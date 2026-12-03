@@ -13,12 +13,18 @@ from hunter_ai.core.settings import Settings
 from hunter_ai.db.models import Application, ApplicationEvent, Job, Profile, User
 from hunter_ai.ingestion.normalize import canonical_key
 
+DIM = 384  # the column is vector(384) on PostgreSQL, which rejects any other size
+
+
+def vec(*head: float) -> list[float]:
+    return [*head, *([0.0] * (DIM - len(head)))]
+
 
 class FakeEmbedder:
     name = "fake"
 
     def embed(self, texts: Sequence[str], kind: str) -> list[list[float]]:
-        return [[1.0, 0.0] for _ in texts]  # the query points to "finance"
+        return [vec(1.0) for _ in texts]  # the query points to "finance"
 
 
 def _jobs(db: Session, vectors: list[list[float] | None]) -> Profile:
@@ -44,7 +50,7 @@ def _jobs(db: Session, vectors: list[list[float] | None]) -> Profile:
 def test_semantic_layer_breaks_lexical_ties_when_enabled(
     db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    profile = _jobs(db, [[0.0, 1.0], [1.0, 0.0]])  # identical text, job 1 closer to the query
+    profile = _jobs(db, [vec(0.0, 1.0), vec(1.0)])  # identical text, job 1 closer to the query
     monkeypatch.setattr(services, "get_settings", lambda: Settings(embedding_backend="fastembed"))
     monkeypatch.setattr(services, "_query_embedder", FakeEmbedder)
     top = services.recommendations(db, profile)[0]
@@ -54,7 +60,7 @@ def test_semantic_layer_breaks_lexical_ties_when_enabled(
 def test_semantic_layer_is_skipped_if_any_vector_is_missing(
     db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    profile = _jobs(db, [[1.0, 0.0], None])
+    profile = _jobs(db, [vec(1.0), None])
     monkeypatch.setattr(services, "get_settings", lambda: Settings(embedding_backend="fastembed"))
     called = []
     monkeypatch.setattr(services, "_query_embedder", lambda: called.append(1))
