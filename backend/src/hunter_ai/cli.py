@@ -158,17 +158,122 @@ def cmd_discover(args: argparse.Namespace) -> None:
     )
 
 
-def cmd_ingest(args: argparse.Namespace) -> None:
+REPO_DIR = BACKEND_DIR.parent
+BENCH_DIR = REPO_DIR / ".bench"  # fetched posting text: local only, git-ignored
+
+
+def cmd_bench_fetch(args: argparse.Namespace) -> None:
+    """Fetch the public benchmark corpus: every open job (not only internships) of the
+    registry's boards, at most `--per-board` per board, into .bench/corpus.jsonl."""
+    import json
+
+    from hunter_ai.evaluation.public_bench import manifest_lines
+    from hunter_ai.ingestion.http import FetchError
+    from hunter_ai.ingestion.sources import PARSERS, fetch_source
+    from hunter_ai.matching.recommend import JobPosting
+
+    raw: Any = yaml.safe_load(Path(args.registry).read_text(encoding="utf-8")) or []
+    boards = [SourceEntry.model_validate(item) for item in raw]
+    boards = [b for b in boards if b.kind in PARSERS]  # SmartRecruiters: no bulk text
     settings = get_settings()
+
+    async def main() -> list[JobPosting]:
+        jobs: list[JobPosting] = []
+        async with make_client(settings.user_agent, settings.ingest_timeout_s) as client:
+            fetcher = Fetcher(client, per_host=settings.ingest_per_host)
+            for b in boards:
+                try:
+                    found = await fetch_source(fetcher, b.kind, b.slug, b.company, lambda _t: True)
+                except FetchError as e:
+                    print(f"ERR {b.kind}:{b.slug} {e}")
+                    continue
+                kept = [r for r in found if r.description.strip()][: args.per_board]
+                jobs += [
+                    JobPosting(
+                        id=r.external_id,
+                        title=r.title,
+                        company=r.company,
+                        description=r.description,
+                        location=r.location,
+                        country=r.country,
+                    )
+                    for r in kept
+                ]
+                print(f"ok  {b.kind}:{b.slug} {len(kept)}/{len(found)}", flush=True)
+        return jobs
+
+    jobs = asyncio.run(main())
+    BENCH_DIR.mkdir(exist_ok=True)
+    with (BENCH_DIR / "corpus.jsonl").open("w", encoding="utf-8") as f:
+        for j in jobs:
+            f.write(json.dumps(j.__dict__, ensure_ascii=False) + "\n")
+    manifest = REPO_DIR / "benchmarks" / "manifest.jsonl"
+    manifest.write_text("\n".join(manifest_lines(jobs)) + "\n", encoding="utf-8")
+    print(f"{len(jobs)} postings -> {BENCH_DIR / 'corpus.jsonl'}; manifest -> {manifest}")
+
+
+def cmd_bench_run(args: argparse.Namespace) -> None:
+    from hunter_ai.evaluation.public_bench import load_corpus, load_personas, report, run
+    from hunter_ai.matching.semantic import CachedEmbedder, Embedder, FastEmbedEmbedder
+
+    jobs = load_corpus(BENCH_DIR / "corpus.jsonl")
+    personas = load_personas(
+        yaml.safe_load((REPO_DIR / "benchmarks" / "personas.yaml").read_text(encoding="utf-8"))
+    )
+    embedder: Embedder | None = None
+    if args.embedding_model:
+        embedder = CachedEmbedder(FastEmbedEmbedder(args.embedding_model), BENCH_DIR / "embeddings")
+    result = run(jobs, personas, split=args.split, embedder=embedder, runs=args.runs)
+    note = f"Corpus fetched {args.fetched}." if args.fetched else ""
+    out = Path(args.out)
+    out.write_text(report(result, note), encoding="utf-8")
+    print(f"{result.postings} postings ({args.split}) -> {out}")
+
+
+def cmd_ingest(args: argparse.Namespace) -> None:
+    import json
+    from datetime import UTC, datetime, timedelta
+
+    from hunter_ai.ingestion.run import is_due
+
+    settings = get_settings()
+    stale = timedelta(
+        hours=settings.ingest_stale_hours if args.stale_hours is None else args.stale_hours
+    )
 
     async def main() -> None:
         async with make_client(settings.user_agent, settings.ingest_timeout_s) as client:
-            fetcher = Fetcher(client, per_host=settings.ingest_per_host)
+            fetcher = Fetcher(
+                client,
+                per_host=settings.ingest_per_host,
+                min_interval_s=settings.ingest_min_interval_s,
+            )
             with Session(get_engine()) as db:
                 query = select(Source)
                 if args.kind:
                     query = query.where(Source.kind == args.kind)
-                report = await ingest(db, fetcher, db.scalars(query).all())
+                sources = db.scalars(query).all()
+                at = datetime.now(UTC)
+                due = [s for s in sources if args.all or is_due(s, at, stale)]
+                report = await ingest(db, fetcher, due)
+        totals = report.totals()
+        if args.json:
+            # One JSON object per line: easy to ship to any log store and to grep.
+            for s in report.sources:
+                print(json.dumps({"event": "source", **s.__dict__}))
+            print(
+                json.dumps(
+                    {
+                        "event": "run",
+                        "sources": len(sources),
+                        "due": len(due),
+                        "requests": report.requests,
+                        "seconds": report.seconds,
+                        **totals,
+                    }
+                )
+            )
+            return
         for s in report.sources:
             state = "ok " if s.ok else "ERR"
             print(
@@ -176,7 +281,10 @@ def cmd_ingest(args: argparse.Namespace) -> None:
                 f"merged={s.merged:<3} updated={s.updated:<3} expired={s.expired:<3} "
                 f"{s.seconds:.1f}s {s.error}"
             )
-        print(f"totals: {report.totals()} | {report.requests} requests in {report.seconds:.1f}s")
+        print(
+            f"{len(due)} of {len(sources)} sources due | totals: {totals} | "
+            f"{report.requests} requests in {report.seconds:.1f}s"
+        )
 
     asyncio.run(main())
 
@@ -212,7 +320,10 @@ def cmd_serve(args: argparse.Namespace) -> None:
         factory=True,
         host=args.host,
         port=args.port,
+        # X-Forwarded-For is believed only from these proxies; uvicorn then takes the
+        # rightmost address not added by a trusted proxy. See Settings.forwarded_allow_ips.
         proxy_headers=True,
+        forwarded_allow_ips=get_settings().forwarded_allow_ips,
     )
 
 
@@ -229,8 +340,22 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("candidates")
     p.add_argument("out")
     p.set_defaults(func=cmd_discover)
-    p = sub.add_parser("ingest", help="fetch all enabled sources once")
+    p = sub.add_parser("bench-fetch", help="fetch the public benchmark corpus (.bench/)")
+    p.add_argument("--registry", default=str(REPO_DIR / "sources" / "registry.yaml"))
+    p.add_argument("--per-board", type=int, default=150)
+    p.set_defaults(func=cmd_bench_fetch)
+    p = sub.add_parser("bench-run", help="run the public benchmark on .bench/corpus.jsonl")
+    p.add_argument("--split", choices=["test", "tune"], default="test")
+    p.add_argument("--embedding-model", default="", help="fastembed model; empty = lexical only")
+    p.add_argument("--runs", type=int, default=1000, help="bootstrap draws")
+    p.add_argument("--fetched", default="", help="date the corpus was fetched, for the report")
+    p.add_argument("--out", default=str(REPO_DIR / "docs" / "benchmarks" / "PUBLIC_RESULTS.md"))
+    p.set_defaults(func=cmd_bench_run)
+    p = sub.add_parser("ingest", help="fetch the sources that are due (incremental)")
     p.add_argument("--kind", choices=KINDS)
+    p.add_argument("--all", action="store_true", help="ignore freshness and failure backoff")
+    p.add_argument("--stale-hours", type=float, help="refetch sources older than this")
+    p.add_argument("--json", action="store_true", help="JSON lines (structured logs)")
     p.set_defaults(func=cmd_ingest)
     p = sub.add_parser("embed", help="compute missing job embeddings (needs --extra semantic)")
     p.add_argument("--limit", type=int, default=5000)

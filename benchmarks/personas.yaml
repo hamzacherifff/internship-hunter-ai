@@ -1,0 +1,47 @@
+# Synthetic student personas for the public benchmark (backend/src/hunter_ai/evaluation/
+# public_bench.py). Written for this benchmark: they are not real people or real users.
+# `target` is the job family (see `FAMILIES`) whose postings count as relevant.
+# Personas naturally share words with the labelling rules ("machine learning"); this is
+# why methods never see posting titles, which the labels are made from.
+
+- name: ML / AI student
+  target: ml
+  summary: >-
+    Master's student in applied mathematics and computer science. Projects in text
+    classification with transformers, a recommender system, and model evaluation.
+    Looking for an internship building and evaluating models.
+  skills: [Python, PyTorch, scikit-learn, NumPy, NLP, Deep Learning, Git]
+  domains: [machine learning, artificial intelligence]
+
+- name: Data analytics / engineering student
+  target: data
+  summary: >-
+    Business-school and statistics student. Built dashboards and ETL pipelines for a
+    student association, wrote SQL every day during a previous internship. Wants to work
+    on pipelines, warehouses and reporting.
+  skills: [SQL, Python, pandas, dbt, Airflow, Tableau, Excel]
+  domains: [analytics, data engineering]
+
+- name: Backend software student
+  target: software
+  summary: >-
+    Computer science student who likes distributed systems. Wrote a key-value store in Go,
+    REST APIs in Java and Python, deployed services with Docker and Kubernetes.
+  skills: [Go, Java, Python, Docker, Kubernetes, PostgreSQL, Linux]
+  domains: [backend, distributed systems]
+
+- name: Quantitative finance student
+  target: quant
+  summary: >-
+    Engineering student in probability and stochastic calculus. Implemented option pricing
+    and a market-making simulator in C++, statistical studies of time series in Python.
+  skills: [C++, Python, Statistics, Probability, Time Series, NumPy]
+  domains: [quantitative research, markets]
+
+- name: Product / design student
+  target: product
+  summary: >-
+    Design and management student. Ran user interviews, built prototypes in Figma, wrote
+    product specifications and followed adoption metrics after launches.
+  skills: [Figma, User Research, Prototyping, SQL, Jira]
+  domains: [product management, user experience]

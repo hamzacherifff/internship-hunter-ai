@@ -20,7 +20,7 @@ import asyncio
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -158,6 +158,26 @@ def record(db: Session, source: Source, jobs: list[RawJob], at: datetime) -> Sou
     source.consecutive_failures = 0
     source.last_count = len(seen)
     return rep
+
+
+MAX_FAILURE_BACKOFF = timedelta(hours=24)
+
+
+def is_due(source: Source, at: datetime, stale_after: timedelta) -> bool:
+    """Incremental runs: should this source be fetched now?
+
+    - never fetched: yes;
+    - failing: exponential backoff, 1 h after the 1st failure, 2 h after the 2nd... capped
+      at 24 h, so a dead board is retried once a day instead of at every run;
+    - healthy: only once its data is older than `stale_after` (0 = always)."""
+    if not source.enabled:
+        return False
+    if source.last_run_at is None:
+        return True
+    if source.consecutive_failures:
+        wait = min(timedelta(hours=2 ** (source.consecutive_failures - 1)), MAX_FAILURE_BACKOFF)
+        return source.last_run_at + wait <= at
+    return source.last_ok_at is None or source.last_ok_at + stale_after <= at
 
 
 async def ingest(

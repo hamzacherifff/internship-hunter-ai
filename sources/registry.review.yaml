@@ -1,0 +1,197 @@
+# Boards that answered but may belong to another company of the same name (see
+# `review`). Not imported by default: check by hand, then move to registry.yaml.
+- company: Palantir
+  kind: smartrecruiters
+  slug: palantir
+  country: US
+  industries:
+  - data
+  - software
+  checked: '2026-12-03'
+  open_jobs: 10
+  internship_titles: 0
+  home_country_jobs: 0
+  vendor_name: Palantir
+  review:
+  - no job in US (jobs in GB, SG)
+  - 10 jobs vs 304 on another board found for the name
+- company: Ramp
+  kind: greenhouse
+  slug: ramp
+  country: US
+  industries:
+  - fintech
+  checked: '2026-12-03'
+  open_jobs: 1
+  internship_titles: 0
+  home_country_jobs: 0
+  vendor_name: RAMP
+  review:
+  - no job in US (jobs in IE)
+  - 1 jobs vs 173 on another board found for the name
+- company: Akuna Capital
+  kind: greenhouse
+  slug: akunacapital
+  country: US
+  industries:
+  - quant
+  checked: '2026-12-03'
+  open_jobs: 29
+  internship_titles: 2
+  home_country_jobs: 0
+  vendor_name: Akuna Capital
+  review:
+  - no job in US (jobs in SG)
+- company: Dataiku
+  kind: smartrecruiters
+  slug: dataiku
+  country: FR
+  industries:
+  - data
+  - ai
+  checked: '2026-12-03'
+  open_jobs: 1
+  internship_titles: 0
+  home_country_jobs: 1
+  vendor_name: Dataiku
+  review:
+  - 1 jobs vs 17 on another board found for the name
+- company: Sweep
+  kind: ashby
+  slug: sweep
+  country: FR
+  industries:
+  - software
+  checked: '2026-12-03'
+  open_jobs: 7
+  internship_titles: 0
+  home_country_jobs: 0
+  review:
+  - no job in FR (jobs in US)
+- company: Poolside
+  kind: ashby
+  slug: poolside
+  country: FR
+  industries:
+  - ai
+  checked: '2026-12-03'
+  open_jobs: 4
+  internship_titles: 0
+  home_country_jobs: 0
+  review:
+  - no job in FR (jobs in GB)
+- company: Deliveroo
+  kind: ashby
+  slug: deliveroo
+  country: GB
+  industries:
+  - software
+  checked: '2026-12-03'
+  open_jobs: 12
+  internship_titles: 0
+  home_country_jobs: 10
+  review:
+  - 12 jobs vs 192 on another board found for the name
+- company: Cleo
+  kind: greenhouse
+  slug: cleo
+  country: GB
+  industries:
+  - fintech
+  - ai
+  checked: '2026-12-03'
+  open_jobs: 13
+  internship_titles: 0
+  home_country_jobs: 0
+  vendor_name: 'Cleo (US) '
+  review:
+  - no job in GB (jobs in US)
+- company: Tractable
+  kind: ashby
+  slug: tractable
+  country: GB
+  industries:
+  - ai
+  checked: '2026-12-03'
+  open_jobs: 2
+  internship_titles: 0
+  home_country_jobs: 0
+  review:
+  - no job in GB (jobs in US)
+- company: Bird
+  kind: greenhouse
+  slug: bird
+  country: NL
+  industries:
+  - software
+  checked: '2026-12-03'
+  open_jobs: 1
+  internship_titles: 0
+  home_country_jobs: 0
+  vendor_name: Bird
+  review:
+  - no job in NL (jobs in US)
+- company: Elastic
+  kind: greenhouse
+  slug: elastic
+  country: NL
+  industries:
+  - software
+  - data
+  checked: '2026-12-03'
+  open_jobs: 362
+  internship_titles: 0
+  home_country_jobs: 0
+  vendor_name: Elastic
+  review:
+  - no job in NL (jobs in US, ES, GB)
+- company: Miro
+  kind: ashby
+  slug: miro
+  country: NL
+  industries:
+  - software
+  checked: '2026-12-03'
+  open_jobs: 14
+  internship_titles: 0
+  home_country_jobs: 0
+  review:
+  - no job in NL (jobs in SG)
+- company: Binance
+  kind: lever
+  slug: binance
+  country: SG
+  industries: &id001
+  - fintech
+  checked: '2026-12-03'
+  open_jobs: 4
+  internship_titles: 0
+  home_country_jobs: 1
+  review:
+  - 4 jobs vs 231 on another board found for the name
+- company: Binance
+  kind: smartrecruiters
+  slug: binance
+  country: SG
+  industries: *id001
+  checked: '2026-12-03'
+  open_jobs: 4
+  internship_titles: 0
+  home_country_jobs: 0
+  vendor_name: Binance
+  review:
+  - no job in SG (jobs in PL, GB, US)
+  - 4 jobs vs 231 on another board found for the name
+- company: Bybit
+  kind: greenhouse
+  slug: bybit
+  country: SG
+  industries:
+  - fintech
+  checked: '2026-12-03'
+  open_jobs: 157
+  internship_titles: 6
+  home_country_jobs: 0
+  vendor_name: Bybit
+  review:
+  - no job in SG (jobs in AE, AT, BR)

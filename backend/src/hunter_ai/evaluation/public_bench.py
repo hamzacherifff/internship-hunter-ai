@@ -20,7 +20,7 @@ search and cannot be published. This benchmark can be re-run by anyone from publ
    in `test`. Nothing in the engine was tuned on either; the tune split exists so that any
    future tuning happens there and results are reported on `test` only.
 
-Metrics: P@10, R@10, NDCG@10, MRR, ROC-AUC per persona with 95% bootstrap intervals; each
+Metrics: P@10, R@20, NDCG@10, MRR, ROC-AUC per persona with 95% bootstrap intervals; each
 method compared with BM25 by paired bootstrap; macro-average over personas.
 """
 
@@ -38,7 +38,14 @@ from pathlib import Path
 from statistics import mean
 from typing import Any
 
-from hunter_ai.evaluation.stats import Comparison, Estimate, evaluate, ndcg_at, paired_bootstrap
+from hunter_ai.evaluation.stats import (
+    METRICS,
+    Comparison,
+    Estimate,
+    evaluate,
+    ndcg_at,
+    paired_bootstrap,
+)
 from hunter_ai.matching.constraints import Constraints
 from hunter_ai.matching.recommend import (
     CandidateProfile,
@@ -367,7 +374,7 @@ def _fmt(e: Estimate) -> str:
 
 
 def report(result: BenchResult, manifest_note: str) -> str:
-    metrics = ["P@10", "R@10", "NDCG@10", "MRR", "AUC"]
+    metrics = list(METRICS)
     methods = list(result.timings_ms)
     lines = [
         "# Public benchmark (machine proxy labels)",
@@ -450,7 +457,9 @@ def manifest_lines(jobs: Sequence[JobPosting]) -> list[str]:
 
 def load_corpus(path: Path) -> list[JobPosting]:
     out = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    # split("\n"), not splitlines(): posting text can hold U+2028 / U+2029 separators,
+    # which json.dumps(ensure_ascii=False) leaves as is and splitlines() would cut on.
+    for line in path.read_text(encoding="utf-8").split("\n"):
         if line.strip():
             d = json.loads(line)
             out.append(
