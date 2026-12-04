@@ -149,7 +149,38 @@ the application's choice). Embeddings alone are clearly worse than BM25 on these
 fused with BM25 by RRF they are about level on NDCG@10 and slightly higher on AUC.
 Embedding cost: 3.8 postings/s on CPU (11,096 chunks in 426 s).
 
-**Step 2, test split**: see below.
+**Step 2, test split** (6,445 postings, run once after the decision;
+[benchmarks/PUBLIC_RESULTS_EMBEDDINGS.md](benchmarks/PUBLIC_RESULTS_EMBEDDINGS.md)).
+Macro-average over the five personas:
+
+| Method | P@10 | NDCG@10 | AUC |
+|---|---|---|---|
+| BM25 | 0.740 | 0.816 | 0.830 |
+| full engine (lexical) | 0.840 | 0.865 | 0.793 |
+| embedding, max pooling | 0.540 | 0.631 | 0.785 |
+| embedding, mean pooling | 0.520 | 0.586 | 0.758 |
+| embedding, first chunk | 0.540 | 0.604 | 0.592 |
+| RRF(BM25, embedding max) | 0.740 | 0.823 | 0.841 |
+| full engine + RRF(lexical, embedding max) | 0.720 | 0.789 | 0.785 |
+
+- Max pooling stays the best way to pool chunks, as on the tune split; using only the
+  first chunk loses most of the ordering (AUC 0.592).
+- **Embeddings alone are worse than BM25**, significantly so for the quant persona
+  (NDCG@10 −0.205 [−0.49, −0.00]). Only the backend-software persona is better with
+  embeddings (+0.117), and not significantly.
+- **Fusion with BM25 does not help consistently**: +0.007 NDCG@10 on average, with
+  per-persona differences from −0.199 (quant, significant: [−0.47, −0.05]) to +0.167
+  (product, not significant). AUC rises slightly (0.841 vs 0.830).
+- Adding the embedding to the full engine lowers its NDCG@10 (0.789 vs 0.865).
+- Cost: 4.6 postings/s to embed on CPU (43,670 chunks in 1,386 s); about 1.9 GB resident
+  memory during the run.
+- The lexical rows are identical to the lexical-only run of 2026-12-03: the benchmark
+  is deterministic.
+
+**Conclusion, consistent with the private labels**: on this evidence the embedding
+layer does not earn its cost, so it stays optional and off by default. These are
+title-based labels; a semantic model may matter more on human judgments, which is
+exactly what the human-labelled evaluation is for.
 
 ## 3. Human labels (not started)
 
