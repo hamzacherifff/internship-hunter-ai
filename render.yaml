@@ -5,6 +5,7 @@ services:
     name: internship-hunter-api
     runtime: docker
     plan: free
+    region: frankfurt  # next to the Neon database (AWS eu-central-1)
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
     healthCheckPath: /api/healthz
