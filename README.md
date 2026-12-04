@@ -100,6 +100,11 @@ ONNX), fusion, and a cross-encoder.
   of the ranking worse and cost about 10 s per query on CPU.
 - ONNX Runtime gave the same metrics as PyTorch (AUC 0.677 both) with half the memory.
 
+A public benchmark on 6,445 postings anyone can fetch (machine labels from job titles,
+titles hidden from the methods, five synthetic personas) points the same way: the full
+engine had the best NDCG@10 (0.865 vs BM25 0.816, not significant per persona), and
+embeddings alone or fused with BM25 did not improve consistently.
+
 So the default engine is lexical, and embeddings are an optional ONNX layer. The data
 behind these numbers is private and is not in this repository; the method, its limits
 and the full tables are in [docs/EVALUATION.md](docs/EVALUATION.md), with a public,
