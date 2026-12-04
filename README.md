@@ -8,8 +8,8 @@ Every score comes with its breakdown, the skills you have and lack, and, when a 
 conflicts with your constraints (dates, duration, degree, languages, visa), the exact
 sentence that says so.
 
-> Status: working end to end locally (API, ingestion from real job boards, web app).
-> Not deployed publicly yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is tested
+> Status: live at https://internship-hunter-ai-one.vercel.app (free tiers: Vercel, Render,
+> Neon; the API sleeps after 15 min idle, so the first request can take about a minute). See [PROJECT_STATUS.md](PROJECT_STATUS.md) for what is tested
 > and what is not.
 
 ![Recommendations with the score explanation open](docs/screenshots/recommendations.jpg)
