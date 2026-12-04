@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-03. Every "verified" line was run on that date; anything not run
+Last updated: 2026-12-04. Every "verified" line was run on that date; anything not run
 is listed as such. Machine: Windows 11, 12 logical CPUs, Docker Desktop 29.7 (WSL2).
 
 ## Summary
@@ -12,13 +12,14 @@ is listed as such. Machine: Windows 11, 12 logical CPUs, Docker Desktop 29.7 (WS
 | PostgreSQL + pgvector | verified (migrations from empty, whole suite, Compose stack) |
 | Public benchmark | run on 6,445 public postings, results in docs/EVALUATION.md |
 | Human-labelled evaluation | **not started**: needs annotations by a person |
-| Public GitHub repository | **not created yet** (waiting for the owner's decision on the commit e-mail) |
+| Public GitHub repository | published: https://github.com/hamzacherifff/internship-hunter-ai |
 | Hosted deployment | **not deployed**: configuration ready, needs the owner's free accounts |
 
 ## Verified
 
-**Tests and static checks** (local; CI has not run yet because the repository is not on
-GitHub):
+**Tests and static checks** (local, and GitHub Actions CI on `main`: backend, frontend
+and secrets jobs all pass; the scheduled ingestion workflow passes as a no-op without a
+database):
 - backend: ruff lint and format, mypy `--strict` on `src`, `tests`, `scripts`: clean;
 - backend tests: 90 passed and 2 skipped (PostgreSQL-only) on SQLite; 92 passed on
   PostgreSQL 16 + pgvector (the suite refuses a database whose name lacks "test");
@@ -47,8 +48,10 @@ caching the user-independent text analysis; old and new code gave identical resu
 300 postings × 216 profiles.
 
 **Security** (details in [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md)):
-- gitleaks: no secret in the 17 commits of history nor in the tracked files (rescanned
-  2026-12-04); trufflehog: none found;
+- gitleaks: no secret in the 21 commits of history nor in the tracked files (rescanned
+  2026-12-04 after the author e-mail rewrite); trufflehog: none found;
+- history and tracked files searched for personal e-mail addresses, phone numbers and
+  local paths: none; screenshots show only the demo account and carry no EXIF;
 - pip-audit and npm audit: no known vulnerability at the time of the audit;
 - adversarial tests: PDF decompression bomb refused in 0.1 s, forged `X-Forwarded-For`
   ignored, cross-user access returns 404, `javascript:` URLs never stored.
@@ -72,8 +75,7 @@ See [docs/EVALUATION.md](docs/EVALUATION.md).
 
 ## Waiting for the owner
 
-1. Commit author e-mail: keep it or rewrite the history to the GitHub no-reply address
-   before the first push (privacy decision).
+1. Review the open Dependabot pull requests (the agent was not allowed to merge them).
 2. Create free accounts on Neon, Render and Vercel, then follow
    [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); add the `HUNTER_DATABASE_URL` secret for
    scheduled ingestion.
