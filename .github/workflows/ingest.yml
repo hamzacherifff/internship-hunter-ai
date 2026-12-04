@@ -31,7 +31,7 @@ jobs:
         if: env.HUNTER_DATABASE_URL == ''
         working-directory: .  # backend/ does not exist yet: nothing is checked out
         run: echo "HUNTER_DATABASE_URL is not set; nothing to do."
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.HUNTER_DATABASE_URL != ''
       - uses: astral-sh/setup-uv@v6
         if: env.HUNTER_DATABASE_URL != ''
