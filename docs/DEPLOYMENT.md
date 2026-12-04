@@ -24,15 +24,24 @@ cd backend && uv run python scripts/smoke_e2e.py http://127.0.0.1:3000
 
 ## Free hosting
 
-| Part | Provider | Free tier (from the providers' documentation, December 2026) |
+| Part | Provider | Free tier (read on the providers' pages on 2026-12-04) |
 |---|---|---|
-| Database | [Neon](https://neon.com/pricing) | 1 GB storage per project, 100 compute-hours (CU-hours) per project per month, pgvector available, scales to zero after 5 min idle |
-| API | [Render](https://render.com/docs/free) | web service, 512 MB RAM, 0.1 CPU, sleeps after 15 min without traffic (about 1 min to wake), 750 instance-hours per month |
-| Web app | [Vercel](https://vercel.com/docs/plans/hobby) | Hobby plan, personal and non-commercial use only |
+| Database | [Neon](https://neon.com/pricing) | 1 GB storage per project, 100 CU-hours per project per month (up to 2 CU), 5 GB egress, scales to zero after 5 min idle, pgvector available |
+| API | [Render](https://render.com/docs/free) | web service, 512 MB RAM, less than 1 CPU, sleeps after 15 min without traffic (about 1 min to wake), 750 instance-hours per workspace per month |
+| Web app | [Vercel](https://vercel.com/docs/plans/hobby) | Hobby plan (personal projects): 100 GB data transfer, 1M function invocations, 4 active CPU-hours per month; a feature that exceeds its limit pauses for 30 days |
 | Ingestion | GitHub Actions | free for public repositories; scheduled workflows are paused after 60 days without repository activity |
 
 Why this split: Render's own free PostgreSQL expires after 30 days, Neon's does not;
 Vercel serves the web app without a cold start, so only the API sleeps.
+
+### Staying at $0
+
+- **Do not add a payment method** on any of the three. Render's free tier suspends the
+  free services for the rest of the month when included bandwidth or build minutes run
+  out, *unless* a payment method is on file, in which case it bills the excess. Neon and
+  Vercel Hobby stop or pause instead of billing.
+- Decline Vercel's Pro trial and Neon's or Render's paid plans; none is needed.
+- Render's free PostgreSQL is not used (it expires after 30 days).
 
 ### What has been verified, and what has not
 
@@ -44,7 +53,7 @@ postings).
 
 **Not verified**: an actual deployment on these three providers (it needs accounts
 created by the owner). Expect the API to be several times slower than on a laptop with
-0.1 CPU; this has not been measured.
+a fraction of a CPU; this has not been measured.
 
 ### Steps
 
