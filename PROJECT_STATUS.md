@@ -13,7 +13,7 @@ is listed as such. Machine: Windows 11, 12 logical CPUs, Docker Desktop 29.7 (WS
 | Public benchmark | run on 6,445 public postings, results in docs/EVALUATION.md |
 | Human-labelled evaluation | **not started**: needs annotations by a person |
 | Public GitHub repository | published: https://github.com/hamzacherifff/internship-hunter-ai |
-| Hosted deployment | **not deployed**: configuration ready, needs the owner's free accounts |
+| Hosted deployment | live on free tiers: https://internship-hunter-ai-one.vercel.app (Vercel) → Render API (Frankfurt) → Neon PostgreSQL 16 (Frankfurt) |
 
 ## Verified
 
@@ -56,6 +56,10 @@ caching the user-independent text analysis; old and new code gave identical resu
 - adversarial tests: PDF decompression bomb refused in 0.1 s, forged `X-Forwarded-For`
   ignored, cross-user access returns 404, `javascript:` URLs never stored.
 
+**Hosted deployment** (2026-12-04): first scheduled-ingestion run from GitHub Actions
+into Neon: 122 sources, 0 failures, 447 internships stored; the end-to-end script
+passed 14 of 14 steps against https://internship-hunter-ai-one.vercel.app.
+
 **Product**: onboarding checklist on the first screen, feedback via GitHub issue forms,
 `hunter-ai stats` for aggregate usage figures (no personal data).
 
@@ -76,7 +80,4 @@ See [docs/EVALUATION.md](docs/EVALUATION.md).
 ## Waiting for the owner
 
 1. Review the open Dependabot pull requests (the agent was not allowed to merge them).
-2. Create free accounts on Neon, Render and Vercel, then follow
-   [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); add the `HUNTER_DATABASE_URL` secret for
-   scheduled ingestion.
-3. Annotate postings for the human-labelled evaluation (see docs/EVALUATION.md).
+2. Annotate postings for the human-labelled evaluation (see docs/EVALUATION.md).

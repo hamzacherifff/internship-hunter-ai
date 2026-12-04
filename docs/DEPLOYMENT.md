@@ -51,9 +51,16 @@ mode on a port chosen through `PORT` (as Render does), accepts a plain `postgres
 use after start: 86 MiB for the API, 38 MiB for the web app (database with 48 active
 postings).
 
-**Not verified**: an actual deployment on these three providers (it needs accounts
-created by the owner). Expect the API to be several times slower than on a laptop with
-a fraction of a CPU; this has not been measured.
+**Verified on 2026-12-04** with a real deployment (https://internship-hunter-ai-one.vercel.app):
+the Blueprint built and started the API in Frankfurt, the web app proxies `/api/*` to it,
+the `ingest` workflow stored 447 internships from 122 sources with 0 failures, and the
+end-to-end script passed 14 of 14 steps against the live site. Not measured: latency
+under load on the free CPU.
+
+Notes from that deployment: Render was given the public repository URL (no GitHub access
+granted), so it does not redeploy on push: use Manual Deploy. Vercel needs its GitHub
+app, installed on this repository only. `<project>.vercel.app` may already be taken by
+someone else: read the real domain on the Vercel project page.
 
 ### Steps
 
