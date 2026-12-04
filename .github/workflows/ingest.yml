@@ -32,7 +32,7 @@ jobs:
         run: echo "HUNTER_DATABASE_URL is not set; nothing to do."
       - uses: actions/checkout@v4
         if: env.HUNTER_DATABASE_URL != ''
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         if: env.HUNTER_DATABASE_URL != ''
         with:
           python-version: "3.12"
