@@ -18,7 +18,10 @@ import secrets
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 
-_hasher = PasswordHasher()  # Argon2id with the library's current recommended parameters
+# Argon2id with OWASP's recommended setting (19 MiB, 2 passes, 1 lane). The library's
+# default (64 MiB, 3 passes, 4 lanes) took about a second per sign-up on a free hosting
+# CPU. Existing hashes keep working; they are upgraded at the next sign-in (needs_rehash).
+_hasher = PasswordHasher(time_cost=2, memory_cost=19 * 1024, parallelism=1)
 
 SESSION_COOKIE = "hunter_session"
 CSRF_HEADER = "X-CSRF-Token"

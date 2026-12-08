@@ -1,6 +1,7 @@
 # Project status
 
-Last updated: 2026-12-04. Every "verified" line was run on that date; anything not run
+Last updated: 2026-12-08. Every "verified" line was run on the date it gives (2026-12-04
+unless stated); anything not run
 is listed as such. Machine: Windows 11, 12 logical CPUs, Docker Desktop 29.7 (WSL2).
 
 ## Summary
@@ -60,6 +61,16 @@ caching the user-independent text analysis; old and new code gave identical resu
 into Neon: 122 sources, 0 failures, 447 internships stored; the end-to-end script
 passed 14 of 14 steps against https://internship-hunter-ai-one.vercel.app.
 
+**Accounts and e-mail** (2026-12-08, local Docker stack with the Mailpit inbox): sign-up
+sends a confirmation e-mail, its link confirms the address once; "forgot password" sends
+a reset link that sets a new password, signs out other devices and signs this browser
+in. Covered by 8 API tests (single use, expiry, replacement, rate limits, same answer for
+unknown addresses, SMTP failure). Not yet active on the hosted instance: it needs an SMTP
+provider and a domain.
+
+**Speed** (hosted instance, 2026-12-08): first request after sleep 38 s; sign-up 1.6 s and
+first recommendations 2.7 s on a warm API, before the Argon2 change.
+
 **Product**: onboarding checklist on the first screen, feedback via GitHub issue forms,
 `hunter-ai stats` for aggregate usage figures (no personal data).
 
@@ -71,7 +82,8 @@ See [docs/EVALUATION.md](docs/EVALUATION.md).
 
 - Evaluation uses machine labels only (private silver labels, public proxy labels).
 - The sign-up rate limit is site-wide behind the bundled proxy; rate limits are in memory.
-- No e-mail verification, password reset or multi-factor authentication.
+- E-mail confirmation and password reset need an SMTP provider (not configured on the
+  hosted instance yet); no multi-factor authentication.
 - CSP allows inline scripts (Next.js bootstrap).
 - Companies whose job boards are not on the five supported vendors are not covered;
   Workable answered HTTP 429 to this machine after repeated discovery runs.

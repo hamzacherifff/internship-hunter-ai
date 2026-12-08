@@ -20,12 +20,24 @@ services:
       HUNTER_DATABASE_URL: postgresql+psycopg://hunter:hunter-dev-only@db:5432/hunter
       HUNTER_ENV: development  # cookies without HTTPS on localhost
       HUNTER_CORS_ORIGINS: '["http://localhost:3000"]'
+      # E-mails go to Mailpit, a local inbox: open http://localhost:8025 to read them.
+      # Nothing leaves your machine.
+      HUNTER_SMTP_HOST: mailpit
+      HUNTER_SMTP_PORT: "1025"
+      HUNTER_SMTP_SECURITY: none
+      HUNTER_MAIL_FROM: "Internship Hunter <no-reply@localhost>"
+      HUNTER_PUBLIC_URL: http://localhost:3000
     ports: ["127.0.0.1:8000:8000"]
     # Job-board lists, read-only: `docker compose exec api hunter-ai import-sources
     # /app/sources/example.yaml`.
     volumes: ["./sources:/app/sources:ro"]
     depends_on:
       db: { condition: service_healthy }
+      mailpit: { condition: service_started }
+
+  mailpit:
+    image: axllent/mailpit:v1.29
+    ports: ["127.0.0.1:8025:8025"]  # web inbox; SMTP (1025) stays inside the network
 
   web:
     build:

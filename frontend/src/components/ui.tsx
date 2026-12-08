@@ -14,20 +14,56 @@ const VARIANTS: Record<Variant, string> = {
   danger: "border border-bad/40 text-bad hover:bg-bad/10",
 };
 
+export function Spinner({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className={cx("h-4 w-4 animate-spin", className)}>
+      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="3" opacity="0.25" />
+      <path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function Button({
   variant = "secondary",
+  loading = false,
   className,
+  children,
+  disabled,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; loading?: boolean }) {
   return (
     <button
       className={cx(
-        "inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60",
         VARIANTS[variant],
         className,
       )}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
-    />
+    >
+      {loading && <Spinner />}
+      {children}
+    </button>
+  );
+}
+
+export function Notice({
+  tone = "neutral",
+  children,
+}: {
+  tone?: "neutral" | "ok" | "warn";
+  children: ReactNode;
+}) {
+  const tones = {
+    neutral: "border-border bg-subtle text-muted",
+    ok: "border-ok/30 bg-ok/5 text-ok",
+    warn: "border-warn/30 bg-warn/5 text-warn",
+  };
+  return (
+    <p role="status" className={cx("rounded-md border px-3 py-2 text-sm", tones[tone])}>
+      {children}
+    </p>
   );
 }
 
@@ -46,7 +82,7 @@ export function ButtonLink({
     <Link
       href={href}
       className={cx(
-        "inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition-colors",
+        "inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors",
         VARIANTS[variant],
         className,
       )}
@@ -95,7 +131,7 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   return (
     <input
       className={cx(
-        "h-9 w-full rounded-md border border-border bg-panel px-3 text-sm placeholder:text-muted",
+        "h-10 w-full rounded-md border border-border bg-panel px-3 text-sm transition-colors placeholder:text-muted hover:border-muted/50 focus:border-accent",
         className,
       )}
       {...props}

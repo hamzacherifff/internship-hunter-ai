@@ -34,7 +34,13 @@ export type Recommendation = {
   explanation: string[];
   feedback: "like" | "dislike" | "hide" | null;
 };
-export type User = { id: string; email: string; display_name: string; created_at: string };
+export type User = {
+  id: string;
+  email: string;
+  display_name: string;
+  created_at: string;
+  email_verified_at: string | null;
+};
 export type Profile = {
   summary: string;
   skills: string[];

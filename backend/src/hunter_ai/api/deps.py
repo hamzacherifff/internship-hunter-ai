@@ -75,6 +75,8 @@ class RateLimiter:
 # even when every visitor reaches the API through one proxy address.
 login_limiter = RateLimiter(limit=10, window_s=15 * 60)
 signup_limiter = RateLimiter(limit=get_settings().signups_per_hour, window_s=60 * 60)
+# E-mails a user can trigger (confirmation resend, password reset), per key and hour.
+mail_limiter = RateLimiter(limit=3, window_s=60 * 60)
 
 
 def client_ip(request: Request) -> str:

@@ -29,8 +29,19 @@ the hosting provider.
 
 ### Authentication
 
-- Passwords: Argon2id (argon2-cffi defaults), 10 to 256 characters. Hashes are upgraded
-  transparently on sign-in when the parameters change (`needs_rehash`).
+- Passwords: Argon2id with OWASP's recommended parameters (19 MiB, 2 passes, 1 lane),
+  10 to 256 characters. The library default (64 MiB, 3 passes) cost about a second per
+  sign-up on a free hosting CPU. Hashes are upgraded transparently on sign-in when the
+  parameters change (`needs_rehash`).
+- E-mail links (when SMTP is configured): confirmation (valid 48 h) and password reset
+  (valid 1 h). Each token is 32 random bytes, stored only as its SHA-256, works once, and
+  replaces any earlier token of the same kind. A reset signs out every device. "Forgot
+  password" answers the same whether or not the address has an account; it is limited to
+  3 e-mails per hour per address and per client address, and confirmation resends to 3 per
+  hour per account, so the feature cannot be used to flood a mailbox. Links point to
+  `HUNTER_PUBLIC_URL`, never to a host taken from the request. Pages that carry a token
+  send no `Referer` to other sites (`Referrer-Policy: same-origin`). E-mails contain no
+  tracking pixel or tracked link.
 - Sign-in answers identically, and in the same time, for an unknown e-mail and a wrong
   password: an unknown e-mail is checked against a fixed dummy hash.
 - Sessions: 32 random bytes (`secrets.token_urlsafe`), sent in a cookie that is
@@ -133,8 +144,12 @@ and shown, never fetched.
   sign-up rate limit). Sign-in does not reveal it.
 - Rate limits are per process and in memory: several API replicas would each count
   separately (a shared store such as Redis would be needed).
-- No e-mail verification and no password reset yet (no e-mail is ever sent by the
-  application). A user who forgets the password must create a new account.
+- Without SMTP configuration there is no e-mail at all: no confirmation and no password
+  reset (the interface then hides those features).
+- An unconfirmed e-mail does not block anything: the account works at once. Confirmation
+  only proves the address for password reset.
+- "Forgot password" does slightly more work (one token write) for an existing address:
+  a timing difference is possible, limited by the rate limit above.
 - No multi-factor authentication.
 - CSP allows inline scripts (see above).
 - Sign-up limit is site-wide behind the bundled proxy (see above).

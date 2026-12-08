@@ -1,5 +1,6 @@
-import Link from "next/link";
+import { Logo } from "@/components/brand";
 import { ButtonLink, Card } from "@/components/ui";
+import { WakeOnLoad } from "@/components/wake-on-load";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 const REPO = "https://github.com/hamzacherifff/internship-hunter-ai";
@@ -31,6 +32,14 @@ const FEATURES = [
   },
 ];
 
+// Facts about the project itself, each checkable in the repository.
+const FACTS = [
+  ["122", "company job boards"],
+  ["10", "countries"],
+  ["6 h", "between refreshes"],
+  ["0", "trackers or ads"],
+] as const;
+
 const STEPS = [
   ["Describe what you want", "Skills, domains, dates, duration, countries, degree level. Upload a resume to pre-fill your skills."],
   ["Get a ranked, explained list", "Each posting shows its score, matched and missing skills, and any eligibility conflict with its quote."],
@@ -39,18 +48,25 @@ const STEPS = [
 
 export default function Landing() {
   return (
+    <div className="relative">
+      <WakeOnLoad />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[38rem] bg-[radial-gradient(50rem_28rem_at_50%_-8rem,color-mix(in_oklab,var(--accent)_22%,transparent),transparent_70%)]"
+      />
     <div className="mx-auto max-w-6xl px-6">
       <header className="flex h-16 items-center justify-between">
-        <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-          <span aria-hidden className="inline-block h-5 w-5 rounded bg-accent" />
-          Internship Hunter AI
-        </Link>
+        <Logo />
         <nav className="flex items-center gap-1 text-sm">
           <a href={REPO} className="hidden rounded-md px-3 py-2 text-muted hover:text-fg sm:block">
             GitHub
           </a>
-          <ThemeToggle />
-          <ButtonLink href="/login" variant="ghost">Sign in</ButtonLink>
+          <span className="hidden sm:block">
+            <ThemeToggle />
+          </span>
+          <ButtonLink href="/login" variant="ghost" className="hidden sm:inline-flex">
+            Sign in
+          </ButtonLink>
           <ButtonLink href="/signup" variant="primary">Get started</ButtonLink>
         </nav>
       </header>
@@ -67,19 +83,27 @@ export default function Landing() {
             Internship Hunter collects postings from company job boards, ranks them against your
             profile, and explains every score, including the sentence that rules a posting out.
           </p>
-          <div className="mt-8 flex justify-center gap-3">
-            <ButtonLink href="/signup" variant="primary" className="h-10 px-5">
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <ButtonLink href="/signup" variant="primary" className="h-11 px-6 shadow-sm">
               Create a free account
             </ButtonLink>
-            <ButtonLink href={REPO} className="h-10 px-5">
+            <ButtonLink href={REPO} className="h-11 px-6">
               Read the code
             </ButtonLink>
           </div>
+          <dl className="mx-auto mt-14 grid max-w-3xl grid-cols-2 gap-6 text-left sm:grid-cols-4">
+            {FACTS.map(([value, label]) => (
+              <div key={label} className="border-l border-border pl-4">
+                <dt className="text-xs text-muted">{label}</dt>
+                <dd className="mt-1 text-xl font-semibold tracking-tight">{value}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
 
         <section aria-labelledby="example" className="mx-auto max-w-3xl">
           <h2 id="example" className="sr-only">Example recommendation</h2>
-          <Card className="p-5 shadow-sm">
+          <Card className="p-5 shadow-xl shadow-black/5 ring-1 ring-black/5 dark:shadow-black/40">
             <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
               Illustration · not a real posting
             </p>
@@ -150,6 +174,7 @@ export default function Landing() {
         <p>Internship Hunter AI · Apache-2.0</p>
         <p>Nothing is ever sent or applied to on your behalf.</p>
       </footer>
+    </div>
     </div>
   );
 }

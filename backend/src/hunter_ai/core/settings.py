@@ -57,6 +57,23 @@ class Settings(BaseSettings):
     # every visitor shares one address: this is then a site-wide limit.
     signups_per_hour: int = Field(default=30, ge=1)
 
+    # E-mail (account confirmation, password reset) through any SMTP provider. Unset host
+    # = no e-mail: accounts still work, and the interface hides what needs e-mail.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    # "starttls" (port 587), "ssl" (implicit TLS, port 465), or "none": only for a local
+    # development server such as Mailpit in docker-compose.yml.
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    mail_from: str = ""  # e.g. "Internship Hunter <no-reply@example.org>"
+    # Public address of the web app, used to build the links sent by e-mail.
+    public_url: str = "http://localhost:3000"
+
+    @property
+    def mail_enabled(self) -> bool:
+        return bool(self.smtp_host and self.mail_from)
+
     def check_production(self) -> None:
         if self.env != "production":
             return

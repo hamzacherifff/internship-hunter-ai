@@ -3,13 +3,32 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { api, setCsrf, type User } from "@/lib/api";
-import { Button, Card, ErrorNote, Field, Input } from "@/components/ui";
+import { ApiError, api, setCsrf, type User } from "@/lib/api";
+import { useInstanceConfig, useSlow } from "@/lib/wake";
+import { AuthLayout } from "@/components/auth-layout";
+import { PasswordInput, PasswordStrength } from "@/components/password-input";
+import { Button, ErrorNote, Field, Input, Notice } from "@/components/ui";
+
+/** Plain-language messages for the errors a visitor can actually hit. */
+export function friendlyError(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 409) return "An account already uses this e-mail. Sign in instead?";
+    if (err.status === 401) return "Wrong e-mail or password.";
+    if (err.status === 429) return "Too many attempts. Wait a few minutes and try again.";
+    if (err.status === 422) return "Check the e-mail address and the password (10 characters at least).";
+    if (err.status >= 500) return "The server had a problem. Try again in a moment.";
+    return err.message;
+  }
+  return "Could not reach the server. Check your connection and try again.";
+}
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
+  const config = useInstanceConfig();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState("");
+  const slow = useSlow(busy);
   const signup = mode === "signup";
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -24,65 +43,113 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         {
           method: "POST",
           json: {
-            email: form.get("email"),
+            email: String(form.get("email") ?? "").trim(),
             password: form.get("password"),
-            ...(signup ? { display_name: form.get("name") ?? "" } : {}),
+            ...(signup ? { display_name: String(form.get("name") ?? "").trim() } : {}),
           },
         },
       );
       setCsrf(out.csrf_token);
       // The previous page may stay mounted (hidden) after navigation: clear the password.
       formEl.reset();
-      router.push(signup ? "/app/profile" : "/app");
+      setPassword("");
+      router.push(signup ? "/app/profile?welcome=1" : "/app");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(friendlyError(err));
       setBusy(false);
     }
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4">
-      <Card className="w-full max-w-sm p-6">
-        <Link href="/" className="mb-6 flex items-center gap-2 text-sm font-semibold">
-          <span aria-hidden className="inline-block h-4 w-4 rounded bg-accent" />
-          Internship Hunter AI
-        </Link>
-        <h1 className="text-lg font-semibold">{signup ? "Create your account" : "Sign in"}</h1>
-        <form onSubmit={submit} className="mt-5 space-y-4">
-          {signup && (
-            <Field label="Name (optional)" htmlFor="name">
-              <Input id="name" name="name" autoComplete="name" maxLength={100} />
-            </Field>
-          )}
-          <Field label="E-mail" htmlFor="email">
-            <Input id="email" name="email" type="email" required autoComplete="email" />
-          </Field>
-          <Field
-            label="Password"
-            htmlFor="password"
-            hint={signup ? "At least 10 characters." : undefined}
-          >
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              required
-              minLength={signup ? 10 : 1}
-              autoComplete={signup ? "new-password" : "current-password"}
-            />
-          </Field>
-          <ErrorNote message={error} />
-          <Button type="submit" variant="primary" className="w-full" disabled={busy}>
-            {busy ? "Please wait…" : signup ? "Create account" : "Sign in"}
-          </Button>
-        </form>
-        <p className="mt-5 text-center text-sm text-muted">
+    <AuthLayout
+      title={signup ? "Create your account" : "Welcome back"}
+      subtitle={
+        signup
+          ? "Free and open source. It takes less than a minute."
+          : "Sign in to see your recommendations and applications."
+      }
+      footer={
+        <>
           {signup ? "Already have an account? " : "New here? "}
-          <Link href={signup ? "/login" : "/signup"} className="font-medium text-accent hover:underline">
+          <Link
+            href={signup ? "/login" : "/signup"}
+            className="font-medium text-accent hover:underline"
+          >
             {signup ? "Sign in" : "Create an account"}
           </Link>
-        </p>
-      </Card>
-    </main>
+        </>
+      }
+    >
+      <form onSubmit={submit} className="space-y-5">
+        {signup && (
+          <Field label="Name" htmlFor="name">
+            <Input
+              id="name"
+              name="name"
+              autoComplete="name"
+              maxLength={100}
+              placeholder="Optional"
+            />
+          </Field>
+        )}
+        <Field label="E-mail" htmlFor="email">
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            required
+            autoComplete="email"
+            placeholder="you@example.com"
+            autoFocus={!signup}
+          />
+        </Field>
+        <div className="space-y-1.5">
+          <div className="flex items-baseline justify-between">
+            <label htmlFor="password" className="text-sm font-medium">
+              Password
+            </label>
+            {!signup && config?.email && (
+              <Link href="/forgot-password" className="text-xs font-medium text-accent hover:underline">
+                Forgot password?
+              </Link>
+            )}
+          </div>
+          <PasswordInput
+            id="password"
+            name="password"
+            required
+            minLength={signup ? 10 : 1}
+            maxLength={256}
+            autoComplete={signup ? "new-password" : "current-password"}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          {signup && <PasswordStrength value={password} />}
+        </div>
+        <ErrorNote message={error} />
+        {slow && (
+          <Notice>
+            Starting the server: the free hosting sleeps when nobody uses it. This can take up
+            to a minute, once.
+          </Notice>
+        )}
+        <Button type="submit" variant="primary" className="h-10 w-full" loading={busy}>
+          {busy
+            ? signup
+              ? "Creating your account…"
+              : "Signing in…"
+            : signup
+              ? "Create account"
+              : "Sign in"}
+        </Button>
+        {signup && (
+          <p className="text-center text-xs text-muted">
+            {config?.email
+              ? "We will send you one e-mail to confirm your address. Nothing else."
+              : "No e-mail is sent: this instance has no mail server configured."}
+          </p>
+        )}
+      </form>
+    </AuthLayout>
   );
 }

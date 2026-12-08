@@ -96,6 +96,24 @@ All settings are environment variables with the `HUNTER_` prefix
 | `HUNTER_ALLOW_SIGNUP` | `true` / `false` | close sign-ups on a demo instance |
 | `HUNTER_SIGNUPS_PER_HOUR` | default 30 | see below |
 | `HUNTER_FORWARDED_ALLOW_IPS` | default loopback | see below |
+| `HUNTER_PUBLIC_URL` | the web app's address | links in e-mails |
+| `HUNTER_SMTP_HOST`, `_PORT`, `_SECURITY`, `_USERNAME`, `_PASSWORD`, `HUNTER_MAIL_FROM` | your SMTP provider | e-mail confirmation and password reset; unset = no e-mail |
+
+**E-mail.** Any SMTP provider works. A free option: [Resend](https://resend.com/pricing)
+(3,000 e-mails a month, 100 a day at the time of writing) with a domain you own, verified
+by adding the DNS records it gives (SPF, DKIM); a sub-domain such as `mail.example.org`
+keeps it separate from your personal mail. Then set, in Render's environment:
+`HUNTER_SMTP_HOST=smtp.resend.com`, `HUNTER_SMTP_PORT=587`, `HUNTER_SMTP_USERNAME=resend`,
+`HUNTER_SMTP_PASSWORD=<API key>`, `HUNTER_MAIL_FROM=Internship Hunter <no-reply@mail.example.org>`,
+`HUNTER_PUBLIC_URL=https://<project>.vercel.app`. Without a verified domain, providers
+either refuse to send to other people or land in spam. Locally, Docker Compose sends
+everything to Mailpit (http://localhost:8025): nothing leaves the machine.
+
+**Keeping the API awake.** The `keep-warm` workflow pings `/api/ping` every 10 minutes
+from 06:00 to 21:59 UTC once the repository variable `HUNTER_PING_URL` is set
+(`https://<service>.onrender.com/api/ping`): about 500 of Render's 750 free hours a month.
+`/api/ping` does not touch the database, which keeps sleeping when unused. Pages seen
+before sign-in also call it on load, so the API wakes while the visitor types.
 
 **Client addresses.** Rate limits key on the client address. Behind Vercel and Render's
 load balancer, the API sees a proxy address, so the sign-up limit acts site-wide (an
@@ -107,8 +125,9 @@ Vercel → Render path, so the default stays safe. Details in
 
 ### Limits to know
 
-- The first request after 15 min of inactivity waits for the API to wake (about a
-  minute). Vercel's proxy waits up to 120 s, so it succeeds, slowly.
+- The first request after 15 min of inactivity waits for the API to wake (38 s measured
+  on 2026-12-08). Vercel's proxy waits up to 120 s, so it succeeds, slowly; the
+  interface says why it waits. The keep-warm workflow avoids it during the day.
 - Rate limits are in memory: a restart (or the free tier going to sleep) resets them.
 - Ingestion stores only postings whose title looks like an internship: the bundled
   registry gave 448 of them on 2026-12-03 (out of about 13,000 open jobs), far below

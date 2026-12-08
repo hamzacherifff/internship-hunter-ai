@@ -1,4 +1,5 @@
-"""HTTP routes. Every route except sign-up, sign-in and health requires a session; every
+"""HTTP routes. Every route except sign-up, sign-in, the e-mail link routes and health
+requires a session; every
 state-changing route also requires the CSRF header (enforced in `deps.current_session`).
 Users only ever see their own profile, resumes, feedback and applications: every query on
 personal data filters on the signed-in user's id."""
@@ -8,7 +9,16 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from sqlalchemy import delete, func, select, text
 
 from hunter_ai.api import schemas as s
@@ -18,8 +28,10 @@ from hunter_ai.api.deps import (
     Db,
     client_ip,
     login_limiter,
+    mail_limiter,
     signup_limiter,
 )
+from hunter_ai.core import mailer
 from hunter_ai.core.security import (
     DUMMY_HASH,
     SESSION_COOKIE,
@@ -34,6 +46,7 @@ from hunter_ai.db.models import (
     Application,
     ApplicationEvent,
     Company,
+    EmailToken,
     Feedback,
     Job,
     Profile,
@@ -47,6 +60,19 @@ from hunter_ai.resume.parse import ResumeError, parse_resume
 from hunter_ai.services import analytics, recommendations
 
 router = APIRouter(prefix="/api")
+
+
+@router.get("/ping", tags=["meta"])
+def ping() -> dict[str, str]:
+    """Wakes a sleeping free-tier instance without touching the database."""
+    return {"status": "ok"}
+
+
+@router.get("/config", tags=["meta"])
+def config() -> dict[str, bool]:
+    """What this instance offers, so the interface hides what is not available."""
+    settings = get_settings()
+    return {"email": settings.mail_enabled, "signup": settings.allow_signup}
 
 
 @router.get("/healthz", tags=["meta"])
@@ -84,7 +110,13 @@ def _start_session(db: Db, user: User, response: Response) -> s.SessionOut:
 
 
 @router.post("/auth/signup", status_code=201, tags=["auth"])
-def signup(body: s.SignUp, request: Request, response: Response, db: Db) -> s.SessionOut:
+def signup(
+    body: s.SignUp,
+    request: Request,
+    response: Response,
+    background: BackgroundTasks,
+    db: Db,
+) -> s.SessionOut:
     if not get_settings().allow_signup:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "sign-up is closed on this instance")
     if not signup_limiter.hit(client_ip(request)):
@@ -99,7 +131,9 @@ def signup(body: s.SignUp, request: Request, response: Response, db: Db) -> s.Se
     db.add(user)
     db.flush()
     db.add(Profile(user_id=user.id))
-    return _start_session(db, user, response)
+    out = _start_session(db, user, response)
+    _send_verification(db, user, background)
+    return out
 
 
 @router.post("/auth/login", tags=["auth"])
@@ -124,6 +158,106 @@ def logout(session: CurrentSession, response: Response, db: Db) -> None:
     db.delete(session)
     db.commit()
     response.delete_cookie(SESSION_COOKIE, path="/")
+
+
+# ------------------------------------------------------------------ e-mail links
+
+VERIFY_HOURS = 48
+RESET_HOURS = 1
+
+
+def _issue_token(db: Db, user: User, purpose: str, hours: int) -> str:
+    """New single-use token; any older token of the same purpose stops working."""
+    db.execute(
+        delete(EmailToken).where(EmailToken.user_id == user.id, EmailToken.purpose == purpose)
+    )
+    token = new_token()
+    db.add(
+        EmailToken(
+            token_hash=token_hash(token),
+            user_id=user.id,
+            purpose=purpose,
+            expires_at=now() + timedelta(hours=hours),
+        )
+    )
+    db.commit()
+    return token
+
+
+def _use_token(db: Db, token: str, purpose: str) -> User:
+    row = db.get(EmailToken, token_hash(token))
+    if row is None or row.purpose != purpose or row.expires_at < now():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "this link is invalid or has expired")
+    user = db.get(User, row.user_id)
+    db.delete(row)  # single use
+    if user is None:
+        db.commit()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "this link is invalid or has expired")
+    return user
+
+
+def _send_verification(db: Db, user: User, background: BackgroundTasks) -> None:
+    settings = get_settings()
+    if not settings.mail_enabled or user.email_verified_at is not None:
+        return
+    token = _issue_token(db, user, "verify", VERIFY_HOURS)
+    url = f"{settings.public_url.rstrip('/')}/verify-email?token={token}"
+    background.add_task(
+        mailer.send, mailer.verification_message(user.email, user.display_name, url)
+    )
+
+
+@router.post("/auth/verify", tags=["auth"])
+def verify_email(body: s.TokenIn, db: Db) -> dict[str, bool]:
+    """Opened from the confirmation e-mail: the token itself proves who is asking."""
+    user = _use_token(db, body.token, "verify")
+    if user.email_verified_at is None:
+        user.email_verified_at = now()
+    db.commit()
+    return {"verified": True}
+
+
+@router.post("/auth/verify/resend", status_code=202, tags=["auth"])
+def resend_verification(user: CurrentUser, background: BackgroundTasks, db: Db) -> None:
+    if not get_settings().mail_enabled:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "e-mail is not configured")
+    if not mail_limiter.hit(f"verify|{user.id}"):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "too many e-mails, retry later")
+    _send_verification(db, user, background)
+
+
+@router.post("/auth/password/forgot", status_code=202, tags=["auth"])
+def forgot_password(
+    body: s.EmailOnly, request: Request, background: BackgroundTasks, db: Db
+) -> None:
+    """Same answer whether or not the account exists: no way to test which e-mails have
+    an account. Limited per address and per client, so it cannot be used to flood a
+    mailbox."""
+    settings = get_settings()
+    if not settings.mail_enabled:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "e-mail is not configured")
+    email = body.email.lower()
+    if not mail_limiter.hit(f"reset|{email}") or not mail_limiter.hit(
+        f"reset-ip|{client_ip(request)}"
+    ):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "too many requests, retry later")
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None:
+        return
+    token = _issue_token(db, user, "reset", RESET_HOURS)
+    url = f"{settings.public_url.rstrip('/')}/reset-password?token={token}"
+    background.add_task(mailer.send, mailer.reset_message(user.email, url))
+
+
+@router.post("/auth/password/reset", tags=["auth"])
+def reset_password(body: s.PasswordReset, response: Response, db: Db) -> s.SessionOut:
+    """Sets the new password, signs out every device, and signs this browser in."""
+    user = _use_token(db, body.token, "reset")
+    user.password_hash = hash_password(body.password)
+    if user.email_verified_at is None:
+        user.email_verified_at = now()  # the link reached their inbox
+    db.execute(delete(DbSession).where(DbSession.user_id == user.id))
+    return _start_session(db, user, response)
 
 
 @router.get("/auth/me", tags=["auth"])
@@ -158,7 +292,7 @@ def export_account(user: CurrentUser, db: Db) -> dict[str, Any]:
 @router.delete("/account", status_code=204, tags=["account"])
 def delete_account(user: CurrentUser, response: Response, db: Db) -> None:
     """Deletes the user and, by cascade, every personal row (sessions included)."""
-    for model in (DbSession, Profile, Resume, Feedback, Application):
+    for model in (DbSession, EmailToken, Profile, Resume, Feedback, Application):
         db.execute(delete(model).where(model.user_id == user.id))
     db.delete(user)
     db.commit()

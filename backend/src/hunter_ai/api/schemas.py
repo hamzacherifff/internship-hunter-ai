@@ -21,6 +21,18 @@ class Credentials(BaseModel):
     password: str = Field(min_length=MIN_PASSWORD, max_length=MAX_PASSWORD)
 
 
+class EmailOnly(BaseModel):
+    email: EmailStr
+
+
+class TokenIn(BaseModel):
+    token: str = Field(min_length=20, max_length=100)
+
+
+class PasswordReset(TokenIn):
+    password: str = Field(min_length=MIN_PASSWORD, max_length=MAX_PASSWORD)
+
+
 class SignUp(Credentials):
     display_name: str = Field(default="", max_length=100)
 
@@ -31,6 +43,7 @@ class UserOut(BaseModel):
     email: str
     display_name: str
     created_at: datetime
+    email_verified_at: datetime | None = None
 
 
 class SessionOut(BaseModel):

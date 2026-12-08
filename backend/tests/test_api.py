@@ -6,13 +6,16 @@ Each test gets its own SQLite database; the job market is seeded with synthetic 
 from __future__ import annotations
 
 import io
+import re
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, timedelta
+from email.message import EmailMessage
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from pypdf import PdfWriter
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from hunter_ai.api import deps
@@ -309,3 +312,145 @@ def test_database_url_gets_the_psycopg_driver() -> None:
             "postgresql+psycopg://u:p@h/db?sslmode=require"
         )
     assert Settings(database_url="sqlite:///x.db").database_url == "sqlite:///x.db"
+
+
+# ------------------------------------------------------------------ e-mail flows
+
+
+@pytest.fixture
+def outbox(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[EmailMessage]]:
+    """E-mail switched on with a fake SMTP: messages land in this list."""
+    from hunter_ai.core import mailer
+    from hunter_ai.core.settings import get_settings
+
+    monkeypatch.setenv("HUNTER_SMTP_HOST", "smtp.invalid")
+    monkeypatch.setenv("HUNTER_MAIL_FROM", "Internship Hunter <no-reply@example.org>")
+    monkeypatch.setenv("HUNTER_PUBLIC_URL", "https://app.example.org/")
+    get_settings.cache_clear()
+    sent: list[EmailMessage] = []
+    monkeypatch.setattr(mailer, "deliver", lambda msg, settings=None: sent.append(msg))
+    deps.mail_limiter.hits.clear()
+    yield sent
+    get_settings.cache_clear()
+
+
+def _link_token(msg: EmailMessage, path: str) -> str:
+    body = msg.get_body(preferencelist=("plain",))
+    assert body is not None
+    match = re.search(rf"https://app\.example\.org/{path}\?token=(\S+)", body.get_content())
+    assert match, body.get_content()
+    return match.group(1)
+
+
+def test_without_smtp_no_mail_routes_and_signup_still_works(client: TestClient) -> None:
+    assert client.get("/api/config").json() == {"email": False, "signup": True}
+    assert client.get("/api/ping").json() == {"status": "ok"}
+    signup(client)
+    assert client.get("/api/auth/me").json()["user"]["email_verified_at"] is None
+    r = client.post("/api/auth/password/forgot", json={"email": "ada@example.com"})
+    assert r.status_code == 404
+
+
+def test_signup_sends_a_confirmation_link_that_works_once(
+    client: TestClient, outbox: list[EmailMessage]
+) -> None:
+    assert client.get("/api/config").json()["email"] is True
+    csrf = signup(client)
+    assert len(outbox) == 1 and outbox[0]["To"] == "ada@example.com"
+    token = _link_token(outbox[0], "verify-email")
+    html_part = outbox[0].get_body(preferencelist=("html",))
+    assert html_part is not None
+    html = html_part.get_content()
+    assert f'href="https://app.example.org/verify-email?token={token}"' in html
+    assert "{" not in html  # every placeholder filled
+    assert client.post("/api/auth/verify", json={"token": token}).json() == {"verified": True}
+    assert client.get("/api/auth/me").json()["user"]["email_verified_at"] is not None
+    again = client.post("/api/auth/verify", json={"token": token})
+    assert again.status_code == 400  # single use
+    # Once confirmed, asking again sends nothing.
+    r = client.post("/api/auth/verify/resend", headers={"X-CSRF-Token": csrf})
+    assert r.status_code == 202 and len(outbox) == 1
+
+
+def test_resend_replaces_the_old_link_and_is_rate_limited(
+    client: TestClient, outbox: list[EmailMessage]
+) -> None:
+    csrf = signup(client)
+    first = _link_token(outbox[0], "verify-email")
+    for _ in range(3):
+        r = client.post("/api/auth/verify/resend", headers={"X-CSRF-Token": csrf})
+        assert r.status_code == 202
+    assert client.post("/api/auth/verify/resend", headers={"X-CSRF-Token": csrf}).status_code == 429
+    assert client.post("/api/auth/verify", json={"token": first}).status_code == 400
+    latest = _link_token(outbox[-1], "verify-email")
+    assert client.post("/api/auth/verify", json={"token": latest}).status_code == 200
+
+
+def test_password_reset_flow(client: TestClient, outbox: list[EmailMessage]) -> None:
+    signup(client)
+    other_device = TestClient(client.app)
+    other_device.post("/api/auth/login", json={"email": "ada@example.com", "password": PASSWORD})
+    assert other_device.get("/api/auth/me").status_code == 200
+    outbox.clear()
+    # Unknown and known addresses get the same answer; only the real account gets a mail.
+    assert (
+        client.post("/api/auth/password/forgot", json={"email": "nobody@example.com"}).status_code
+        == 202
+    )
+    assert (
+        client.post("/api/auth/password/forgot", json={"email": "ADA@example.com"}).status_code
+        == 202
+    )
+    assert [m["To"] for m in outbox] == ["ada@example.com"]
+    token = _link_token(outbox[0], "reset-password")
+    new = "another-long-password"
+    r = client.post("/api/auth/password/reset", json={"token": token, "password": new})
+    assert r.status_code == 200, r.text
+    assert r.json()["user"]["email_verified_at"] is not None
+    assert other_device.get("/api/auth/me").status_code == 401  # every device signed out
+    assert (
+        client.post("/api/auth/password/reset", json={"token": token, "password": new}).status_code
+        == 400
+    )
+    old = client.post("/api/auth/login", json={"email": "ada@example.com", "password": PASSWORD})
+    assert old.status_code == 401
+    ok = client.post("/api/auth/login", json={"email": "ada@example.com", "password": new})
+    assert ok.status_code == 200
+
+
+def test_expired_reset_link_is_refused(
+    client: TestClient, outbox: list[EmailMessage], db: Session
+) -> None:
+    from hunter_ai.db.models import EmailToken
+
+    signup(client)
+    client.post("/api/auth/password/forgot", json={"email": "ada@example.com"})
+    token = _link_token(outbox[-1], "reset-password")
+    for row in db.scalars(select(EmailToken)):
+        row.expires_at = row.expires_at - timedelta(hours=2)
+    db.commit()
+    r = client.post("/api/auth/password/reset", json={"token": token, "password": "x" * 12})
+    assert r.status_code == 400
+
+
+def test_forgot_password_is_rate_limited(client: TestClient, outbox: list[EmailMessage]) -> None:
+    signup(client)
+    codes = [
+        client.post("/api/auth/password/forgot", json={"email": "ada@example.com"}).status_code
+        for _ in range(4)
+    ]
+    assert codes == [202, 202, 202, 429]
+    assert len([m for m in outbox if "Reset" in m["Subject"]]) == 3
+
+
+def test_mail_failure_does_not_break_signup(
+    client: TestClient, outbox: list[EmailMessage], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hunter_ai.core import mailer
+
+    def boom(msg: EmailMessage, settings: object = None) -> None:
+        raise OSError("smtp down")
+
+    monkeypatch.setattr(mailer, "deliver", boom)
+    signup(client)
+    assert client.get("/api/auth/me").status_code == 200

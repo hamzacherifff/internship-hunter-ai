@@ -5,10 +5,31 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { ApiError, api, setCsrf, type User } from "@/lib/api";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LogoMark } from "@/components/brand";
 import { cx, Skeleton } from "@/components/ui";
+import { useInstanceConfig } from "@/lib/wake";
 
 const FEEDBACK_URL =
   "https://github.com/hamzacherifff/internship-hunter-ai/issues/new?template=feedback.yml";
+
+// 20x20 outline icons (paths drawn for this project).
+const ICONS: Record<string, string> = {
+  "/app": "M4 5h12M4 10h12M4 15h7",
+  "/app/applications": "M5 3h7l3 3v11H5zM12 3v3h3M8 10h4M8 13h4",
+  "/app/analytics": "M4 16V9M9 16V4M14 16v-5M3 17h14",
+  "/app/companies": "M4 17V5l6-2v14M10 7l6 2v8M3 17h14M7 8v.01M7 11v.01M13 11v.01M13 14v.01",
+  "/app/profile": "M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 17c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5",
+  "/app/sources": "M4 4h12v4H4zM4 12h12v4H4zM7 6h.01M7 14h.01",
+  "/app/settings": "M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4",
+};
+
+function NavIcon({ href }: { href: string }) {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden className="h-4 w-4 shrink-0">
+      <path d={ICONS[href]} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 const NAV = [
   ["/app", "Recommendations"],
@@ -19,6 +40,46 @@ const NAV = [
   ["/app/sources", "Sources"],
   ["/app/settings", "Settings"],
 ] as const;
+
+function initials(user: User | null) {
+  const base = (user?.display_name || user?.email || "?").trim();
+  const parts = base.split(/[\s@._-]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "?") + (parts[1]?.[0] ?? "")).toUpperCase();
+}
+
+/** Asks to confirm the e-mail address, with a resend button (only if e-mail is set up). */
+function VerifyBanner({ user }: { user: User }) {
+  const config = useInstanceConfig();
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  if (!config?.email || user.email_verified_at) return null;
+  async function resend() {
+    setState("sending");
+    try {
+      await api("/auth/verify/resend", { method: "POST" });
+      setState("sent");
+    } catch {
+      setState("error");
+    }
+  }
+  return (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent/30 bg-accent/5 px-4 py-3 text-sm">
+      <p>
+        Confirm your e-mail: we sent a link to <strong>{user.email}</strong>.
+      </p>
+      {state === "sent" ? (
+        <span className="text-muted">New link sent.</span>
+      ) : (
+        <button
+          onClick={resend}
+          disabled={state === "sending"}
+          className="font-medium text-accent hover:underline disabled:opacity-60"
+        >
+          {state === "error" ? "Could not send, try again" : state === "sending" ? "Sending…" : "Send it again"}
+        </button>
+      )}
+    </div>
+  );
+}
 
 const UserContext = createContext<User | null>(null);
 export const useUser = () => useContext(UserContext);
@@ -56,10 +117,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             onClick={() => setMenu(false)}
             aria-current={active ? "page" : undefined}
             className={cx(
-              "rounded-md px-3 py-2 text-sm",
+              "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors",
               active ? "bg-subtle font-medium text-fg" : "text-muted hover:bg-subtle hover:text-fg",
             )}
           >
+            <NavIcon href={href} />
             {label}
           </Link>
         );
@@ -69,9 +131,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         href={FEEDBACK_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className="rounded-md px-3 py-2 text-sm text-muted hover:bg-subtle hover:text-fg"
+        className="mt-2 rounded-md px-3 py-2 text-sm text-muted hover:bg-subtle hover:text-fg"
       >
-        Feedback ↗
+        Send feedback ↗
       </a>
     </nav>
   );
@@ -82,13 +144,21 @@ export function AppShell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r border-border bg-panel p-3 md:flex">
-        <Link href="/app" className="mb-6 flex items-center gap-2 px-3 pt-2 text-sm font-semibold">
-          <span aria-hidden className="inline-block h-4 w-4 rounded bg-accent" />
+        <Link href="/app" className="mb-6 flex items-center gap-2.5 px-3 pt-2 text-sm font-semibold tracking-tight">
+          <LogoMark className="h-5 w-5" />
           Internship Hunter
         </Link>
         {nav}
         <div className="mt-auto space-y-2 border-t border-border pt-3">
-          <p className="truncate px-3 text-xs text-muted">{user?.email ?? " "}</p>
+          <div className="flex items-center gap-2.5 px-2">
+            <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent/15 text-xs font-semibold text-accent">
+              {initials(user)}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">{user?.display_name || "Your account"}</p>
+              <p className="truncate text-xs text-muted">{user?.email ?? " "}</p>
+            </div>
+          </div>
           <div className="flex items-center justify-between px-1">
             <button onClick={logout} className="rounded-md px-2 py-1.5 text-sm text-muted hover:bg-subtle hover:text-fg">
               Sign out
@@ -107,7 +177,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             Menu
           </button>
-          <span className="text-sm font-semibold">Internship Hunter</span>
+          <span className="flex items-center gap-2 text-sm font-semibold">
+            <LogoMark className="h-5 w-5" />
+            Internship Hunter
+          </span>
           <ThemeToggle />
         </header>
         {menu && (
@@ -118,7 +191,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         <main id="content" className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-8">
           {user ? (
-            <UserContext.Provider value={user}>{children}</UserContext.Provider>
+            <UserContext.Provider value={user}>
+              <VerifyBanner user={user} />
+              {children}
+            </UserContext.Provider>
           ) : (
             <div className="space-y-3" aria-busy="true" aria-label="Loading">
               <Skeleton className="h-8 w-48" />

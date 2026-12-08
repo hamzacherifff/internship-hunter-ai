@@ -5,6 +5,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+- E-mail confirmation and password reset through any SMTP provider (off when SMTP is not
+  configured); local Mailpit inbox in Docker Compose to see the messages.
+- Redesigned sign-up and sign-in: two-column layout, password show/hide and strength
+  hint, plain-language errors, "Forgot password?", and a message explaining the wait
+  when the free API is starting.
+- `/api/ping` (no database) and `/api/config`; pages seen before sign-in wake the API
+  on load; optional `keep-warm` workflow (daytime pings, within Render's free hours).
+- Logo, menu icons, account avatar, confirmation banner with resend, welcome message
+  after sign-up, figures strip on the landing page.
+
+### Changed
+- Argon2id parameters set to OWASP's recommendation (19 MiB, 2 passes): sign-up and
+  sign-in no longer spend about a second hashing on a free CPU.
+
 ## [0.1.0] - 2026-12-03
 
 First public version.

@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, type Profile, type Resume } from "@/lib/api";
 import { Badge, Button, Card, ErrorNote, Field, Input, PageHeader, Skeleton } from "@/components/ui";
@@ -25,6 +26,7 @@ export default function ProfilePage() {
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const welcome = useSearchParams().get("welcome") === "1";
 
   useEffect(() => {
     Promise.all([api<Profile>("/profile"), api<Resume[]>("/resumes")])
@@ -86,6 +88,15 @@ export default function ProfilePage() {
   return (
     <>
       <PageHeader title="Profile" description="Everything the ranking uses. Nothing here is shared." />
+      {welcome && (
+        <div className="mb-6 rounded-lg border border-ok/30 bg-ok/5 px-4 py-3 text-sm">
+          <p className="font-medium text-ok">Your account is ready.</p>
+          <p className="mt-1 text-muted">
+            Upload a résumé or fill in a few skills, then save: your ranked internships appear
+            right after.
+          </p>
+        </div>
+      )}
       <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
         <form onSubmit={save} className="space-y-6">
           <Card className="space-y-4 p-5">
